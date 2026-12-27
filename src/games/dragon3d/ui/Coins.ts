@@ -1,6 +1,6 @@
 import { InstancedMesh, MeshStandardMaterial, Object3D } from 'three';
 import { config, scene3d } from '../config';
-import { coinGeometry } from '../world/treasure';
+import { coinGeometry } from '../world/coin';
 
 const { width: W, height: H } = config.canvas;
 const GRAVITY = 0.42;

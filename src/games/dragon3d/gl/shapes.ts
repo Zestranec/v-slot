@@ -1,4 +1,4 @@
-import { type BufferGeometry, type Curve, ExtrudeGeometry, Path, Shape, TubeGeometry, Vector3 } from 'three';
+import { type BufferGeometry, ExtrudeGeometry, Path, Shape } from 'three';
 
 /** Icon outlines (unit radius ≈ 1, y up) and extrusion helpers for the 3D buttons and the reel frame. */
 export function roundRectPath<T extends Path>(p: T, x: number, y: number, w: number, h: number, r: number): T {
@@ -81,20 +81,5 @@ export function iconGeometry(name: IconName, r: number, depth = 0.16): BufferGeo
     depth, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.035, bevelSegments: 2, curveSegments: 20,
   });
   g.scale(r, r, r);
-  return g;
-}
-
-/** Horn along a curve: thick at the root, pointed at the tip. */
-export function hornGeometry(curve: Curve<Vector3>, r: number, segments = 26): BufferGeometry {
-  const g = new TubeGeometry(curve, segments, r, 8, false);
-  const p = g.attributes.position, at = new Vector3();
-  for (let i = 0; i <= segments; i++) {
-    curve.getPointAt(i / segments, at);
-    const k = 1 - (i / segments) ** 1.6 * 0.96;
-    for (let v = i * 9; v < i * 9 + 9; v++) {
-      p.setXYZ(v, at.x + (p.getX(v) - at.x) * k, at.y + (p.getY(v) - at.y) * k, at.z + (p.getZ(v) - at.z) * k);
-    }
-  }
-  g.computeVertexNormals();
   return g;
 }

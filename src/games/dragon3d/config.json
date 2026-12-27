@@ -24,10 +24,8 @@
     "maxResolution": 2,
     "slowFrameMs": 24,
     "worldFov": 60,
-    "worldPitch": -0.27,
-    "worldHeight": 11,
-    "moon": { "x": 352, "y": 62 },
-    "castle": { "x": 420, "y": 178, "distance": 95, "scale": 0.8 },
+    "scenery": { "near": 30, "sway": [1.1, 0.5, 1.4] },
+    "frame": { "y": 360, "z": 9, "light": 0.95 },
     "embers": 90,
     "winCoins": 180,
     "dragon": {
@@ -46,7 +44,7 @@
     "ui": {
       "info": { "x": 92, "y": 1465, "r": 60 },
       "auto": { "x": 243, "y": 1465, "r": 60 },
-      "spin": { "x": 487, "y": 1480, "r": 108 },
+      "spin": { "x": 485, "y": 1469, "r": 108 },
       "turbo": { "x": 728, "y": 1465, "r": 60 },
       "buy": { "x": 878, "y": 1465, "r": 60 },
       "minus": { "x": 688, "y": 1322, "r": 28 },

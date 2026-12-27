@@ -2,7 +2,7 @@
 
 The three.js version of `dragon` (the Pixi original, which stays a separate game). The math started as a copy of `dragon`'s and is this game's own: changing one does not change the other.
 
-4 reels × 5 rows, 20 lines, portrait mobile, canvas 540×900, PLN with 2 decimals. **Rendered with three.js** (no Pixi): a rigged fire-breathing dragon, a 3D background, drum reels and solid 3D buttons on the engine's renderer-free core.
+4 reels × 5 rows, 20 lines, portrait mobile, canvas 540×900, PLN with 2 decimals. **Rendered with three.js** (no Pixi): a rigged fire-breathing dragon, the painted scenery and gold frame of the original as lit 3D relief, drum reels and 3D buttons on the engine's renderer-free core.
 
 ## How it is built
 `index.ts` exports a `StandaloneGame` (`launch()`); `DragonGame.ts` is the composition root (the 3D counterpart of the engine `SlotGame`). It reuses `@/engine/headless`: Wallet, `buildSpinPipeline`, SpinLoop, WinCycle, GameInput, AnticipationDirector, HtmlPaytable, i18n, events, QA hooks. The visuals implement the engine ports (`core/ports.ts`). Never import `'@/engine'` or `pixi.js` here: that would load Pixi.
@@ -11,17 +11,20 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 |---|---|
 | `config.json` → `scene3d` | All 3D tuning: cameras, dragon pose / gaze / jaw, fire, idle behaviour, reels, particles, quality |
 | `config.json` → `skin.ui` | HUD anchors in px of the original mockup (971 wide), read through `uiAnchor()` |
-| `gl/` | `Stage` (renderer, four layers, adaptive resolution), `Label` / `Plate` (canvas-texture text and panels), `materials` (golds + environment map), `shapes` (icons, horns), `noise` (GLSL), `Taps` (pointer → zones) |
-| `world/` | Background: `sky` (moon, clouds, stars), `terrain` (lava lake, 3 mountain ranges), `castle`, `embers`, `treasure`; `World` = camera drift, night mode, fire light |
+| `gl/` | `Stage` (renderer, four layers, adaptive resolution), `Label` / `Plate` (canvas-texture text and panels), `materials` (golds + environment map), `shapes` (icons), `noise` (GLSL), `Taps` (pointer → zones) |
+| `world/` | Background: `scenery` = the painted castle / mountains / lava of the original mockup as a 3D relief (depth map → real distances, so camera drift gives parallax) with a shader for running lava, clouds, glints, fire light and night; `embers`; `World` = camera drift, night mode |
 | `creature/` | `Dragon` (clips + procedural neck aim, jaw, mouth), `aim` (pure, tested), `FireBreath` (GPU particles + point light), `DragonDirector` (what the dragon does on which game event) |
 | `reels/` | `Tile` (3D slab, win pop, coin-flip landing), `Reel3D` (strip motion), `Reels3D` (`ReelsPort`, sticky wilds), `TeaseFX` / `FlameBorder`, `ReelFrame` |
 | `ui/` | `Controls` + `Button3D`, `WinBox3D` + `Coins`, `Windows` (banner, buy dialog), `Overlays` (line info, turbo words), `NestMeter`, `order` (draw order) |
 | `NestPlayer.ts` | Plays the Dragon's Nest round |
 | `math/`, `strips.json`, `tools/build-reels.mjs`, `tools/simulate.ts` | Math (unchanged, pure) |
 | `tools/prepare-model.mjs` | `npm run dragon3d:model`: `art/dragon-model.glb` → `public/games/dragon3d/dragon.glb` (repaint, glow map, meshopt, WebP) |
+| `tools/art/` | `npm run dragon3d:art`: `art/source.png` of `dragon` → `public/games/dragon3d/art/`: `scene.jpg` + `depth.png` (`scene.py`; hidden parts filled by `fill.py`), `frame.webp` + `spin.webp` (`cutouts.py`) |
 | `public/games/dragon3d/symbols/`, `ui/buy.png` | Symbol art copied from `dragon`; re-slice there (`npm run dragon:slice`) and copy the files |
 
-**Layers** (each with a fresh depth buffer): world (own camera) → main (treasure, dragon, frame, reels, fire) → hud → over (windows, win show). The shared perspective camera is calibrated so that plane z = 0 equals game pixels: a mesh at `(x, -y, 0)` sits at game px `(x, y)`, z > 0 comes towards the player.
+**Scenery tuning:** `scene3d.scenery.near` = distance of the nearest ground (must match `NEAR` in `scene.py`), `sway` = camera drift in x / y / z; `scene3d.frame` = top of the frame art (mockup px), its z and own light.
+
+**Layers** (each with a fresh depth buffer): world (own camera) → main (dragon, frame, reels, fire) → hud → over (windows, win show). The shared perspective camera is calibrated so that plane z = 0 equals game pixels: a mesh at `(x, -y, 0)` sits at game px `(x, y)`, z > 0 comes towards the player.
 
 ## The dragon
 Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer and `public/games/dragon3d/CREDITS.txt` must stay.** Clips `idle`, `roar`, `fly` (`fly` is shipped but not used yet). Each frame the clip poses the body, then `aimChain` bends neck and head to the look target and the jaw opens; fire starts at the real mouth position.
@@ -36,7 +39,7 @@ Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer 
 | new WILD in the nest | sets the cell on fire |
 
 ## Performance
-Instanced coins / fire / windows, GPU-only particle motion, an invisible depth card stops the background shaders behind the reels, resolution ≤ 2× and lowered in steps when frames take longer than `scene3d.slowFrameMs` (`?force=quality` in dev keeps it).
+Instanced coins / fire, GPU-only particle motion, an invisible depth card stops the background shaders behind the reels, resolution ≤ 2× and lowered in steps when frames take longer than `scene3d.slowFrameMs` (`?force=quality` in dev keeps it).
 
 ## Math — two profiles
 `config.ts` picks the profile from `detectPlayMode()`: **demo** (default) or **real** (`?mode=real`). Authored inputs live in `config.json` (real at top level, demo overrides in `demo`); generated strips in `strips.json` (`npm run dragon3d:reels`, never edit by hand). `{{rtp}}` in the paytable shows the active profile.

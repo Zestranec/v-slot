@@ -19,7 +19,8 @@ export const config = resolveConfig(rawConfig);
 export const scene3d = raw.scene3d;
 
 export type UiAnchorName = keyof typeof raw.skin.ui;
-const SKIN_SCALE = config.canvas.width / raw.skin.sourceWidth;
+/** Game px per px of the original mockup. */
+export const SKIN_SCALE = config.canvas.width / raw.skin.sourceWidth;
 
 /** HUD anchor (config.json → skin.ui, px of the original mockup) in game px. */
 export function uiAnchor(name: UiAnchorName): { x: number; y: number; r: number; w: number; h: number } {

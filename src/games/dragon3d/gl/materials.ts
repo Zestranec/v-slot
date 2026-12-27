@@ -6,15 +6,19 @@ import {
 const std = (color: number, metalness: number, roughness: number, extra = {}) =>
   new MeshStandardMaterial({ color, metalness, roughness, ...extra });
 
+/** Painted gold: shows the art in its own colours, lights and reflections only add to it. */
+export const paintedGold = (map: Texture, light: number) => new MeshStandardMaterial({
+  map, color: 0x6a5a48, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: light, bumpMap: map, bumpScale: 1.6,
+  metalness: 0.25, roughness: 0.42, envMapIntensity: 0.35, transparent: true, depthWrite: false, toneMapped: false,
+});
+
 /** Shared materials: one program / uniform set for every gold part of the game. */
 export const gold = std(0xffb437, 1, 0.27, { emissive: 0x6a2c00, emissiveIntensity: 0.22 });
 /** Win rings: readable even where nothing bright reflects in them. */
 export const glowGold = std(0xffc24a, 0.9, 0.3, { emissive: 0xffa41c, emissiveIntensity: 0.65 });
-export const darkGold = std(0x9a5a16, 1, 0.42);
 export const lacquer = std(0x1a0b12, 0.35, 0.34);
 export const steel = std(0x6d6470, 0.95, 0.38);
 export const obsidian = std(0x130a12, 0.2, 0.5);
-export const ruby = std(0xd0101c, 0.1, 0.08, { emissive: 0x7a0008, emissiveIntensity: 0.9 });
 
 /**
  * Reflections for the metals: a tiny room lit like the scene — lava glow from

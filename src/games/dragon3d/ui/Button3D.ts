@@ -1,9 +1,10 @@
 import {
-  type BufferGeometry, CatmullRomCurve3, CylinderGeometry, Group, Mesh, type MeshStandardMaterial, TorusGeometry, Vector3,
+  type BufferGeometry, CylinderGeometry, Group, Mesh, type MeshStandardMaterial, PlaneGeometry, TorusGeometry,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { gold, lacquer, steel } from '../gl/materials';
-import { hornGeometry, iconGeometry, type IconName } from '../gl/shapes';
+import { artTexture } from '../assets';
+import { SKIN_SCALE } from '../config';
+import { gold, lacquer, paintedGold, steel } from '../gl/materials';
+import { iconGeometry, type IconName } from '../gl/shapes';
 
 const cache = new Map<string, BufferGeometry>();
 const cached = (key: string, make: () => BufferGeometry) => {
@@ -12,26 +13,22 @@ const cached = (key: string, make: () => BufferGeometry) => {
   return g;
 };
 
-/** Dragon horns hugging the SPIN button: long ones at the sides, shorter towards the ends. */
-function crown(r: number): BufferGeometry {
-  const parts: BufferGeometry[] = [];
-  for (const side of [-1, 1]) {
-    [[0.62, 0.5], [0.22, 0.66], [-0.2, 0.62], [-0.62, 0.42]].forEach(([a, len]) => {
-      const at = (radius: number, angle: number, z: number) => new Vector3(side * Math.cos(angle) * radius * r, Math.sin(angle) * radius * r, z * r);
-      parts.push(hornGeometry(new CatmullRomCurve3([
-        at(0.9, a - 0.14, 0), at(1.02 + len * 0.42, a - 0.1, 0.08), at(1.02 + len * 0.8, a + 0.05, 0.12), at(1.02 + len, a + 0.26, 0.1),
-      ]), r * 0.12, 18));
-    });
-  }
-  return mergeGeometries(parts);
+/** The painted SPIN: winged gold ring around a dark disc (its centre is the centre of the ring). */
+function paintedDisc(): Mesh<PlaneGeometry, MeshStandardMaterial> {
+  const map = artTexture('spin');
+  const { width: w, height: h } = map.image as HTMLImageElement;
+  const m = new Mesh(new PlaneGeometry(w * SKIN_SCALE, h * SKIN_SCALE), paintedGold(map, 1));
+  m.renderOrder = 1;
+  return m;
 }
 
-/** Solid 3D button: metal ring, lacquered disc, extruded gold icon. Sinks when pressed, glows when active. */
+/** Solid 3D button (`hero` = the painted SPIN ring): metal ring, lacquered disc, extruded gold icon. Sinks when pressed, glows when active. */
 export class Button3D {
   readonly group = new Group();
   enabled = true;
   private icons = new Map<IconName, Mesh>();
   private disc: Mesh;
+  private hero: boolean;
   private pressGoal = 0;
   private press = 0;
   private lit = 0;
@@ -42,19 +39,22 @@ export class Button3D {
 
   constructor(readonly x: number, readonly y: number, readonly r: number, icons: IconName[], opts: { hero?: boolean; iconY?: number; iconR?: number } = {}) {
     this.group.position.set(x, -y, 0);
-    this.disc = new Mesh(
-      cached(`disc${r}`, () => new CylinderGeometry(r * 0.88, r * 0.9, r * 0.16, 48).rotateX(Math.PI / 2)),
-      lacquer.clone(),
-    );
-    const ring = new Mesh(cached(`ring${r}`, () => new TorusGeometry(r * 0.92, r * 0.09, 14, 56)), opts.hero ? gold : steel);
-    ring.position.z = r * 0.08;
-    const inner = new Mesh(cached(`inner${r}`, () => new TorusGeometry(r * 0.8, r * 0.022, 8, 56)), gold);
-    inner.position.z = r * 0.1;
-    this.group.add(this.disc, ring, inner);
-    if (opts.hero) this.group.add(new Mesh(crown(r), gold));
+    this.hero = !!opts.hero;
+    if (opts.hero) {
+      this.disc = paintedDisc();
+      this.group.add(this.disc);
+    } else {
+      this.disc = new Mesh(cached(`disc${r}`, () => new CylinderGeometry(r * 0.88, r * 0.9, r * 0.16, 48).rotateX(Math.PI / 2)), lacquer.clone());
+      const ring = new Mesh(cached(`ring${r}`, () => new TorusGeometry(r * 0.92, r * 0.09, 14, 56)), steel);
+      ring.position.z = r * 0.08;
+      const inner = new Mesh(cached(`inner${r}`, () => new TorusGeometry(r * 0.8, r * 0.022, 8, 56)), gold);
+      inner.position.z = r * 0.1;
+      this.group.add(this.disc, ring, inner);
+    }
     const iconR = r * (opts.iconR ?? 0.78);
     for (const name of icons) {
       const mat = gold.clone();
+      mat.toneMapped = false; // bright yellow, like the original art
       const mesh = new Mesh(iconGeometry(name, iconR), mat);
       mesh.position.set(0, (opts.iconY ?? 0) * r, r * 0.08);
       mesh.visible = false;
@@ -84,15 +84,15 @@ export class Button3D {
     this.group.position.z = -this.press * this.r * 0.25;
     this.group.scale.setScalar(1 - this.press * 0.06);
     const d = this.disc.material as MeshStandardMaterial;
-    d.emissive.setRGB(0.55, 0.1, 0.01);
-    d.emissiveIntensity = this.lit * 0.7 + this.press * 0.25;
+    if (this.hero) d.emissive.setScalar(0.72 + this.lit * 0.35 + this.press * 0.3);
+    else d.emissive.setRGB(0.55, 0.1, 0.01).multiplyScalar(this.lit * 0.7 + this.press * 0.25);
     const icon = this.icon && this.icons.get(this.icon);
     if (!icon) return;
     if (this.spinSpeed) icon.rotation.z -= (this.spinSpeed * dt * Math.PI * 2) / 60;
     else icon.rotation.z = ease(icon.rotation.z % (Math.PI * 2), 0, 0.2);
     const m = icon.material as MeshStandardMaterial;
     m.color.copy(gold.color).multiplyScalar(this.shade);
-    m.emissive.setRGB(1, 0.42, 0.05);
-    m.emissiveIntensity = 0.12 * this.shade + this.lit * 0.75;
+    m.emissive.setRGB(1, 0.52, 0.05);
+    m.emissiveIntensity = 0.55 * this.shade + this.lit * 0.5;
   }
 }
