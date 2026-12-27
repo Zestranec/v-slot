@@ -1,6 +1,6 @@
 /**
  * art/dragon-model.glb (Sketchfab "Red Dragon" by absol, CC BY 4.0) →
- * public/games/dragon/dragon.glb (≈1 MB): `npm run dragon:model`.
+ * public/games/dragon3d/dragon.glb (≈1 MB): `npm run dragon3d:model`.
  *  - spec/gloss material → plain PBR (base colour, normal, emissive);
  *  - repaint: teal scales → dark crimson, green tips → molten gold, wing holes → alpha;
  *  - emissive map from the glowing yellow parts (belly, membranes, eyes);
@@ -19,7 +19,7 @@ import sharp from 'sharp';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(HERE, '../art/dragon-model.glb');
-const OUT = resolve(HERE, '../../../../public/games/dragon/dragon.glb');
+const OUT = resolve(HERE, '../../../../public/games/dragon3d/dragon.glb');
 const CLIPS = ['idle', 'roar', 'fly'];
 /** Wing membrane in the 1024 px atlas: near-black paint there is a hole. */
 const MEMBRANE = { x0: 455, x1: 840, y0: 430, y1: 660 };

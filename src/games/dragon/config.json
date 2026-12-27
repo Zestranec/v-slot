@@ -9,7 +9,6 @@
   "soundButton": { "x": 453.8, "y": 32.3, "r": 22 },
   "celebration": { "big": 10, "huge": 25, "epic": 50, "max": 100 },
   "lineInfo": { "y": 702 },
-  "winBox": { "shade": 0.4 },
   "anticipation": {
     "startReel": 2,
     "minCategory": "huge",
@@ -19,27 +18,8 @@
     "speedBoost": 1.7,
     "colors": ["0xFFD050", "0xFF3A00"]
   },
-  "scene3d": {
-    "cameraDistance": 1500,
-    "maxResolution": 2,
-    "slowFrameMs": 24,
-    "worldFov": 60,
-    "worldPitch": -0.27,
-    "worldHeight": 11,
-    "moon": { "x": 352, "y": 62 },
-    "castle": { "x": 420, "y": 178, "distance": 95, "scale": 0.8 },
-    "embers": 90,
-    "winCoins": 180,
-    "dragon": {
-      "x": 185, "y": 240, "z": -140, "scale": 10.5, "yaw": 0.55, "pitch": 0.2,
-      "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.75, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 95
-    },
-    "fire": { "particles": 520, "rate": 260, "size": 110, "life": 0.75, "spread": 0.2, "light": 420 },
-    "idle": {
-      "firstMs": 1600, "fireEveryMs": [9000, 15000], "gazeEveryMs": [2600, 6000], "fireMs": 1900, "roarChance": 0.3,
-      "target": { "x": 560, "y": 120, "z": 330 }
-    },
-    "reels": { "drumRadius": 620, "tileDepth": 9, "winPop": 46, "relief": 1.5, "selfLight": 0.72, "loserLight": 0.38, "stickyLift": 7 }
+  "reelStyle": {
+    "separators": { "color": "0xC8962E", "alpha": 0.75, "width": 1.5 }
   },
   "skin": {
     "sourceWidth": 971,
@@ -56,12 +36,9 @@
       "winBox": { "x": 474, "y": 1321, "w": 307, "h": 78 },
       "balanceLabel": { "x": 159, "y": 1304, "w": 200 },
       "betLabel": { "x": 803, "y": 1304, "w": 150 },
-      "autoLabel": { "x": 243, "y": 1503, "w": 92 },
-      "turboLabel": { "x": 728, "y": 1503, "w": 92 },
-      "buyLabel": { "x": 878, "y": 1503, "w": 92 },
-      "balanceBox": { "x": 159, "y": 1321, "w": 278, "h": 78 },
-      "betBox": { "x": 800, "y": 1321, "w": 302, "h": 78 },
-      "fullscreen": { "x": 912, "y": 58, "r": 39.5 }
+      "autoLabel": { "x": 249, "y": 1503, "w": 92 },
+      "turboLabel": { "x": 727, "y": 1503, "w": 92 },
+      "buyLabel": { "x": 878, "y": 1503, "w": 92 }
     }
   },
   "grid": { "rows": 5, "cols": 4 },

@@ -2,7 +2,7 @@
 
 Guidance for Claude Code and other agents working in this repository.
 
-V-Slot is a multi-game slot platform: a shared **engine** (reels, spin pipeline, line math, celebrations, HTML paytable overlay, i18n) plus self-contained **games** in `src/games/<id>/`, and a **lobby** that launches them. PixiJS v8 (WebGL renderer; the dragon game uses three.js), TypeScript 5.3 strict, Vite 5. Path alias `@/*` → `src/*`. Portrait mobile only.
+V-Slot is a multi-game slot platform: a shared **engine** (reels, spin pipeline, line math, celebrations, HTML paytable overlay, i18n) plus self-contained **games** in `src/games/<id>/`, and a **lobby** that launches them. PixiJS v8 (WebGL renderer; dragon3d uses three.js), TypeScript 5.3 strict, Vite 5. Path alias `@/*` → `src/*`. Portrait mobile only.
 
 ## Commands
 
@@ -23,14 +23,16 @@ V-Slot is a multi-game slot platform: a shared **engine** (reels, spin pipeline,
 | `npm run dragon:sim [-- real\|demo spins features]` | Monte-Carlo of the full dragon math incl. Dragon's Nest respins (real TS math via tsx) + exact trigger rate |
 | `npm run crystal:sim [-- spins features]` | Monte-Carlo of crystal (base tumbles + orbs + free spins, feature-buy price) |
 | `npm run crystal:art` | Redraw crystal art procedurally (symbols, background, buttons; Pillow + numpy) |
-| `npm run dragon:slice` | Re-slice dragon symbols from `src/games/dragon/art/source.png` (Pillow + numpy) |
-| `npm run dragon:model` | Rebuild `dragon.glb` (repaint, glow map, compression) from `src/games/dragon/art/dragon-model.glb`; tool packages are listed in the script |
+| `npm run dragon:slice` | Re-slice dragon art from `src/games/dragon/art/source.png` (Pillow + numpy) |
+| `npm run dragon:video` | Dragon animated background: `art/bg-video.mp4` → muted `bg.mp4` + `bg.webm`, overlay cut from `bg.jpg`, tight spin sprite (needs ffmpeg) |
+| `npm run dragon3d:reels` / `dragon3d:sim` | Same tools as `dragon:*` for dragon3d's own copy of the math |
+| `npm run dragon3d:model` | Rebuild `dragon.glb` (repaint, glow map, compression) from `src/games/dragon3d/art/dragon-model.glb`; tool packages are listed in the script |
 
 Verification: `npm run check` + `npm test` always; `npm run qa` for anything visual. URL switches (see `engine/core/devFlags.ts`): `?force=feature,anticipation` and `?debug=pipeline` in dev builds, `?seed=<n>` for a reproducible math RNG (dev + demo), `?lang=`, `?mode=real`. In dev builds `window.__vslot` (`engine/core/qaHooks.ts`) exposes `spin()`, `openPaytable()`, `state()` and the event log for Playwright / agents.
 
 ## Hard Rules
 
-1. **Paytables and translations come from the content CDN, not the bundle.** Paytable = HTML template `paytables/<gameId>/<lang>.html`, shown by the engine `HtmlPaytable` in a sandboxed iframe over the canvas (no scripts). User-facing text = `t('key')` with keys in `i18n/<lang>/{common,<gameId>}.json`; never hardcode UI strings in code (`npm run check` rejects `new Text('literal')`; engine fallbacks live in `ENGINE_STRINGS`). The buttons that open the paytable stay Pixi; all other game UI is Pixi too (three.js in dragon). Text baked into skin art must be erased by the game's slicer (`LABEL_BOXES`, inpainted) and drawn back as translated Text: panel captions via `skin.label()`, button captions via `skin.labelButton()` / `SpriteButton.setLabel()` (auto-shrinks with `fitText`). Only logos/brand names stay baked.
+1. **Paytables and translations come from the content CDN, not the bundle.** Paytable = HTML template `paytables/<gameId>/<lang>.html`, shown by the engine `HtmlPaytable` in a sandboxed iframe over the canvas (no scripts). User-facing text = `t('key')` with keys in `i18n/<lang>/{common,<gameId>}.json`; never hardcode UI strings in code (`npm run check` rejects `new Text('literal')`; engine fallbacks live in `ENGINE_STRINGS`). The buttons that open the paytable stay Pixi; all other game UI is Pixi too (three.js in dragon3d). Text baked into skin art must be erased by the game's slicer (`LABEL_BOXES`, inpainted) and drawn back as translated Text: panel captions via `skin.label()`, button captions via `skin.labelButton()` / `SpriteButton.setLabel()` (auto-shrinks with `fitText`). Only logos/brand names stay baked.
 2. **Files ≤ 300 lines.** Split into focused modules by responsibility instead of compressing code (enforced by `npm run check`).
 3. **Import boundaries** (enforced):
    - `src/engine/**` never imports from games or lobby.
@@ -55,7 +57,7 @@ src/
 │   ├── config/SlotConfig.ts ★ RawSlotConfig (JSON schema as a TS type) + resolveConfig (geometry + defaults)
 │   ├── config/defaults.ts   ★ every engine fallback timing / feel value (TIMING_, FEATURE_TIMING_, ANTICIPATION_DEFAULTS)
 │   ├── headless.ts          Pixi-free public API: core, pipeline, math, i18n, paytable (router + StandaloneGame)
-│   ├── core/ports.ts        What the core needs from the visuals (ReelsPort, WinBoxPort, …): implemented in Pixi here, in three.js by dragon
+│   ├── core/ports.ts        What the core needs from the visuals (ReelsPort, WinBoxPort, …): implemented in Pixi here, in three.js by dragon3d
 │   ├── core/SlotGame.ts     Composition root: builds and wires every part below to the game's view + math
 │   ├── core/SpinLoop.ts     Single spin, hold-to-turbo loop, autoplay; autoplay / quick-spin toggles
 │   ├── core/Wallet.ts       Balance + bet selection (minor units)
@@ -91,7 +93,8 @@ src/
 ├── games/
 │   ├── registry.ts          Lobby list (scaffold inserts at @new-game markers)
 │   ├── classic/             5×3 777 Casino Classic, sliced fruit-machine skin, precomputed screens.bin math
-│   ├── dragon/              4×5 Dragon Hoard, three.js (rigged dragon, 3D world), StandaloneGame, reel-strip math
+│   ├── dragon/              4×5 Dragon Hoard, sliced sprite skin, reel-strip math
+│   ├── dragon3d/            Dragon Hoard 3D: same math and symbols as dragon, three.js (rigged dragon, 3D world), StandaloneGame
 │   └── crystal/             6×5 Crystal Falls: drop mode (tumbles), pay anywhere, multiplier orbs, free spins; procedural art
 │       ├── GAME.md          ★ read first when touching a game
 │       ├── config.json      engine config + game-specific keys
@@ -123,7 +126,7 @@ const game: GameDefinition = {
 };
 ```
 
-**Own renderer:** a game may instead export a `StandaloneGame` (`{ config, launch() }`): it builds its own scene on `'@/engine/headless'` and implements the ports of `core/ports.ts`; the router just calls `launch()` and Pixi is never loaded. Example: `games/dragon` (three.js, see its `GAME.md`). All other rules (events, i18n, config, math) stay the same.
+**Own renderer:** a game may instead export a `StandaloneGame` (`{ config, launch() }`): it builds its own scene on `'@/engine/headless'` and implements the ports of `core/ports.ts`; the router just calls `launch()` and Pixi is never loaded. Example: `games/dragon3d` (three.js, see its `GAME.md`). All other rules (events, i18n, config, math) stay the same.
 
 `GameView` supplies `spinButton` (SpinControl with `hitTest`), `hud` (Hud: balance / bet values), `winBox` (WinBoxLayout: where the engine win box goes), `mountBelowReels` / `mountAboveReels`, `setBetControls`, optional `setAutoplay` / `setQuickSpin` / `update`. Views call back through `GameActions` (`changeBet`, `openPaytable`, `togglePaytable`, `toggleAutoplay`, `toggleQuickSpin`, `buyFeature`). The engine adds reels, celebration, the HTML paytable overlay, the home button (top-left) and the sound toggle (top-right) itself — games only set their positions in config and must keep those corners free. **Button sides (every game):** the info (paytable) button is always on the LEFT, the feature-buy button always on the RIGHT.
 
@@ -133,7 +136,7 @@ const game: GameDefinition = {
 
 **Change a game:** read its `GAME.md`; stay inside its folder + `public/games/<id>/`.
 
-**Skin from a mockup image:** put it in `art/`, copy a `tools/slice-skin.py` (it imports `scripts/skin_tools.py`: `erase_box`, `inpaint`), measure the reel grid and button centres in source pixels, store anchors in `config.json → skin.ui`, erase baked texts, then in `config.ts` `export const skin = createSkin(config.canvas.width, raw.skin)` and build buttons with the engine `SpriteButton` / `SpriteSpinButton` at `skin.scale`; captions via `skin.label()` / `skin.labelButton()` (see classic `GAME.md`).
+**Skin from a mockup image:** put it in `art/`, copy a `tools/slice-skin.py` (it imports `scripts/skin_tools.py`: `erase_box`, `inpaint`), measure the reel grid and button centres in source pixels, store anchors in `config.json → skin.ui`, erase baked texts, then in `config.ts` `export const skin = createSkin(config.canvas.width, raw.skin)` and build buttons with the engine `SpriteButton` / `SpriteSpinButton` at `skin.scale`; captions via `skin.label()` / `skin.labelButton()` (see dragon/classic `GAME.md`).
 
 **Paytable / translations:** edit `public/cdn/paytables/<id>/<lang>.html` and `public/cdn/i18n/<lang>/*.json` (later: the real CDN). Template placeholders: `{{title}} {{rtp}} {{lines}} {{bet}} {{lineBet}} {{pay:ID:N}} {{mult:ID:N}} {{symbol:ID}} {{asset:PATH}} {{t:KEY}} {{paylines}} {{buyCost}}` (see `engine/ui/paytableTemplate.ts`). New language = new `i18n/<lang>/` folder + `<lang>.html` per game; missing files fall back to English. `npm run check` validates English presence, key parity and template symbols. Production CDN: build with `VITE_CONTENT_CDN=https://…/` (CDN must allow CORS).
 
@@ -155,7 +158,7 @@ const game: GameDefinition = {
 
 **Tests:** pure logic gets a vitest test in `tests/` (engine → `tests/engine`, game math → `tests/games/<id>.test.ts`, seed with `createRng`). New game math must at least test its invariants (symbols per reel set, totals add up, reproducible with a seed) and that every paytable combination can land in every profile (Hard Rule 9).
 
-**Video background:** `new VideoBackdrop({ sources: [mp4, webm], still, overlay?, width, height })` from `@/engine`, mounted in `GameView.mountBelowReels`, then `start()`: plays muted + inline + looped without a tap; the still picture stays if the browser refuses (autoplay policy, low-power mode, codec, error). `overlay` = the parts of the still the video scene lacks (frame, plates…), shown only while the video plays; `tint` tints every layer. No game uses it at the moment (dragon moved to a 3D background).
+**Video background:** `new VideoBackdrop({ sources: [mp4, webm], still, overlay?, width, height })` from `@/engine`, mounted in `GameView.mountBelowReels`, then `start()`: plays muted + inline + looped without a tap; the still picture stays if the browser refuses (autoplay policy, low-power mode, codec, error). `overlay` = the parts of the still the video scene lacks (frame, plates…), shown only while the video plays; `tint` tints every layer. See dragon `GAME.md`.
 
 **Sound / analytics:** subscribe to `gameEvents` and respect `soundSettings.muted`; nothing in the engine needs to change.
 
@@ -173,7 +176,7 @@ const game: GameDefinition = {
 
 ```
 Stage
-├── GameView.mountBelowReels   (background)
+├── GameView.mountBelowReels   (e.g. dragon background sprite)
 ├── ReelController.container   at (reelOffsetX, reelOffsetY)
 │   ├── optional reelStyle.background panel
 │   ├── optional reelStyle.separators grid (UNDER the symbols, centred in the symbol.gap between tiles)

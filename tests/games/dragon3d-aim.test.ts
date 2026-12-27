@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Bone, Group, Quaternion, Vector3 } from 'three';
-import { aimChain } from '../../src/games/dragon/creature/aim';
+import { aimChain } from '../../src/games/dragon3d/creature/aim';
 
 /** Neck of three bones along +Y inside a rotated, scaled body (like dragon.glb in the scene). */
 function neck() {
