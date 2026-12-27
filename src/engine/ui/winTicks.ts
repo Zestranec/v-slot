@@ -1,4 +1,4 @@
-import type { WinCategory } from './WinCelebration';
+import type { WinCategory } from './winCategory';
 
 export const WIN_TIERS: readonly WinCategory[] = ['big', 'huge', 'epic', 'max'];
 

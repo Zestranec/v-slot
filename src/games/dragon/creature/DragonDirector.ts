@@ -1,0 +1,108 @@
+import { type Group, Vector3 } from 'three';
+import { config, scene3d } from '../config';
+import { gameEvents } from '@/engine/headless';
+import type { Dragon } from './Dragon';
+import type { FireBreath } from './FireBreath';
+
+const { reelOffsetX: RX, reelWidth: RW, cellHeight: CH, reelAreaWidth: AW, reelAreaHeight: AH } = config;
+const RY = config.reelOffsetY!;
+
+export const cellCenter = (reel: number, row: number, z = 0) =>
+  new Vector3(RX + reel * RW + config.symbol.width / 2, -(RY + row * CH + config.symbol.height / 2), z);
+
+const between = ([a, b]: number[]) => a + Math.random() * (b - a);
+
+/**
+ * What the dragon does and when. Listens to gameEvents only (Hard Rule 10):
+ * watches the spin, spits fire on a teasing reel, burns the reels when the
+ * nest opens, roars on every BIG+ tier, and lives its own life while idle.
+ */
+export class DragonDirector {
+  private idleIn = scene3d.idle.firstMs;
+  private gazeIn = 0;
+  private shows = 0;
+  private spinning = false;
+  private fast = false;
+  private feature = false;
+  private time = 0;
+
+  /** The dragon model, for the scene. */
+  get body(): Group { return this.dragon.group; }
+
+  constructor(private dragon: Dragon, private fire: FireBreath) {
+    const on = gameEvents.on.bind(gameEvents);
+    on('spinStart', ({ turbo, quick }) => {
+      this.spinning = true;
+      this.fast = turbo || quick;
+      dragon.lookAt(new Vector3(RX + AW / 2, -(RY + AH * 0.6), 160));
+      this.rest();
+    });
+    on('reelsStopped', () => { this.spinning = false; this.rest(); });
+    on('symbolLanding', ({ reel, row }) => {
+      dragon.lookAt(cellCenter(reel, row, 40));
+      this.fire.burst(cellCenter(reel, row, 26), 7, 46, 44);
+    });
+    on('anticipationStart', ({ reel }) => {
+      const x = RX + reel * RW + RW / 2;
+      dragon.breathe(() => new Vector3(x, -(RY + AH * (0.42 + 0.3 * Math.sin(this.time * 2.4))), 34), config.tease!.extraMs * 1.4, 0.75, { size: 92, spread: 0.12 });
+    });
+    on('anticipationEnd', () => dragon.stopBreath());
+    on('win', ({ category }) => {
+      if (category && this.fast) this.sweep(900, 1);
+      this.rest();
+    });
+    on('winTier', ({ category }) => {
+      if (category === 'big') dragon.play('roar');
+      this.sweep(1500, 1.1);
+    });
+    on('featureStart', () => { this.feature = true; dragon.play('roar'); this.sweep(1900, 1.25); });
+    on('featureEnd', () => { this.feature = false; dragon.play('roar'); this.rest(); });
+  }
+
+  /** Fire runs over the reels from side to side. */
+  sweep(ms: number, power: number): void {
+    const from = this.time;
+    this.dragon.breathe(() => {
+      const k = Math.min(1, ((this.time - from) * 1000) / (ms + scene3d.dragon.jawMs));
+      return new Vector3(RX + AW * (0.92 - 0.84 * k), -(RY + AH * (0.3 + 0.45 * Math.sin(k * Math.PI))), 60);
+    }, ms, power, { spread: 0.3 });
+  }
+
+  /** Short aimed breath that sets a cell on fire. */
+  burn(reel: number, row: number, ms: number): void {
+    const at = cellCenter(reel, row, 30);
+    this.dragon.breathe(() => at, ms, 0.9, { size: 84, life: 0.5, spread: 0.1 });
+  }
+
+  /** The player tapped somewhere: the dragon glances there. */
+  notice(x: number, y: number): void {
+    if (this.dragon.breathing) return;
+    this.dragon.lookAt(new Vector3(x, -y, 260));
+    this.gazeIn = 1600;
+  }
+
+  private rest(): void { this.idleIn = between(scene3d.idle.fireEveryMs); }
+
+  update(dt: number): void {
+    const ms = (dt * 1000) / 60;
+    this.time += ms / 1000;
+    this.dragon.update(dt);
+    if (this.spinning || this.feature || this.dragon.breathing) return;
+    this.gazeIn -= ms;
+    if (this.gazeIn <= 0) {
+      this.gazeIn = between(scene3d.idle.gazeEveryMs);
+      this.dragon.lookAt(new Vector3(between([60, 520]), -between([120, 620]), between([250, 700])));
+    }
+    this.idleIn -= ms;
+    if (this.idleIn > 0) return;
+    this.rest();
+    // show off: a full roar, or a long flame across the sky
+    if (this.shows++ && Math.random() < scene3d.idle.roarChance) {
+      this.dragon.play('roar');
+      return;
+    }
+    const t0 = this.time;
+    const s = scene3d.idle.target;
+    this.dragon.breathe(() => new Vector3(s.x, -(s.y + Math.sin((this.time - t0) * 2.2) * 26), s.z), scene3d.idle.fireMs, 1);
+  }
+}

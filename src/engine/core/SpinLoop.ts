@@ -1,11 +1,9 @@
 import type { SlotConfig } from '../config/SlotConfig';
-import type { GameView } from '../contracts';
 import type { SpinPipeline, SpinContext } from '../pipeline/SpinPipeline';
-import type { ReelController } from '../reels/ReelController';
+import type { LoopViewPort, ReelsPort, WinBoxPort } from './ports';
 import { t } from '../i18n/I18n';
 import { gameEvents } from './GameEvents';
 import type { Wallet } from './Wallet';
-import type { WinBox } from '../ui/WinBox';
 
 const delay = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
@@ -22,9 +20,9 @@ export class SpinLoop {
   constructor(
     private cfg: SlotConfig,
     private wallet: Wallet,
-    private view: GameView,
-    private winBox: WinBox,
-    private reels: ReelController,
+    private view: LoopViewPort,
+    private winBox: WinBoxPort,
+    private reels: ReelsPort,
     private pipeline: () => SpinPipeline,
     private isButtonHeld: () => boolean,
     private updateBetControls: (enabled: boolean) => void,

@@ -1,17 +1,17 @@
-import { forced, type GameDefinition } from '@/engine';
-import { config, MATH } from './config';
-import { DragonMath } from './math/DragonMath';
-import { loadSkin } from './assets';
-import { dragonSymbols } from './views/DragonSymbols';
-import { DragonView } from './views/DragonView';
+import type { StandaloneGame } from '@/engine/headless';
+import { config } from './config';
+import { loadAssets } from './assets';
+import { Stage } from './gl/Stage';
+import { DragonGame } from './DragonGame';
 
-const dragon: GameDefinition = {
+/** Dragon Hoard renders itself with three.js, on the engine's Pixi-free core. */
+const dragon: StandaloneGame = {
   config,
-  loadAssets: loadSkin,
-  // ?force=feature (dev only) makes every spin trigger the Dragon's Nest.
-  createMath: () => new DragonMath(config, MATH, undefined, forced('feature')),
-  createSymbolRenderer: () => dragonSymbols,
-  createView: (actions) => new DragonView(actions),
+  async launch() {
+    const stage = new Stage();
+    await loadAssets(Math.min(4, stage.renderer.capabilities.getMaxAnisotropy()));
+    new DragonGame(stage).start();
+  },
 };
 
 export default dragon;

@@ -1,6 +1,5 @@
 import type { SlotConfig } from '../config/SlotConfig';
-import { AnticipationFX } from '../fx/AnticipationFX';
-import type { ReelView } from './ReelView';
+import type { AnticipationFXPort, TeasedReel } from '../core/ports';
 import { gameEvents } from '../core/GameEvents';
 
 /**
@@ -10,15 +9,12 @@ import { gameEvents } from '../core/GameEvents';
  * the effect until it lands. Skipped while `suppressed()` (e.g. SPIN held).
  */
 export class AnticipationDirector {
-  readonly fx: AnticipationFX;
   private flags: boolean[] = [];
   private started: boolean[] = [];
   private state: ('idle' | 'active' | 'done')[] = [];
   private suppressed: () => boolean = () => false;
 
-  constructor(private cfg: SlotConfig, private reels: ReelView[]) {
-    this.fx = new AnticipationFX(cfg);
-  }
+  constructor(private cfg: SlotConfig, private reels: TeasedReel[], readonly fx: AnticipationFXPort) {}
 
   /** Extra blur screens per reel for this spin (0 when no anticipation). */
   plan(flags: boolean[] | null, suppressed?: () => boolean): number[] {

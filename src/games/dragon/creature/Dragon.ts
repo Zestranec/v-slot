@@ -1,0 +1,143 @@
+import {
+  AnimationMixer, Group, LoopOnce, type AnimationAction, type AnimationClip, type Bone, type Mesh, type MeshStandardMaterial, type Object3D,
+  Vector3,
+} from 'three';
+import { scene3d } from '../config';
+import { aimChain } from './aim';
+import type { FireBreath, JetShape } from './FireBreath';
+
+type Clip = 'idle' | 'roar' | 'fly';
+
+interface Breath { target: () => Vector3; ms: number; age: number; power: number; shape: JetShape }
+
+const X = new Vector3(1, 0, 0);
+
+/**
+ * The rigged dragon behind the reel frame. Authored clips (idle / roar / fly)
+ * drive the body; on top of them the neck and head aim at `look`, the jaw
+ * opens for fire and the breath leaves the real mouth position.
+ */
+export class Dragon {
+  readonly group = new Group();
+  private mixer: AnimationMixer;
+  private actions = {} as Record<Clip, AnimationAction>;
+  private current: Clip = 'idle';
+  private chain: { bone: Bone; share: number }[];
+  private jaw: Bone;
+  private head: Bone;
+  private skin: MeshStandardMaterial;
+  private look = new Vector3();
+  private lookGoal = new Vector3();
+  private aim = 0;
+  private aimGoal = scene3d.dragon.gaze;
+  private mouthOpen = 0;
+  private breath: Breath | null = null;
+  private mouthAt = new Vector3();
+  private time = 0;
+  private drop = 0;
+
+  constructor(gltf: { scene: Object3D; animations: AnimationClip[] }, private fire: FireBreath) {
+    const d = scene3d.dragon;
+    const bone = (prefix: string): Bone => {
+      let found: Object3D | undefined;
+      gltf.scene.traverse((o) => { if (!found && o.name.startsWith(prefix)) found = o; });
+      if (!found) throw new Error(`dragon.glb: no bone ${prefix}`);
+      return found as Bone;
+    };
+    this.head = bone('head1');
+    this.jaw = bone('ago1');
+    this.chain = [{ bone: bone('neck1'), share: 0.22 }, { bone: bone('neck2'), share: 0.35 }, { bone: this.head, share: 0.85 }];
+    let skin: MeshStandardMaterial | undefined;
+    gltf.scene.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      m.frustumCulled = false;
+      skin = m.material as MeshStandardMaterial;
+    });
+    this.skin = skin!;
+    this.skin.envMapIntensity = 0.55;
+    this.group.add(gltf.scene);
+    this.group.scale.setScalar(d.scale);
+    this.group.position.set(d.x, -d.y, d.z);
+    this.group.rotation.set(d.pitch, d.yaw, 0);
+
+    this.mixer = new AnimationMixer(gltf.scene);
+    for (const name of ['idle', 'roar', 'fly'] as const) {
+      this.actions[name] = this.mixer.clipAction(gltf.animations.find(a => a.name === name)!);
+    }
+    this.actions.roar.setLoop(LoopOnce, 1).clampWhenFinished = true;
+    this.actions.idle.play();
+    this.mixer.addEventListener('finished', () => this.play('idle'));
+    this.lookGoal.set(d.x + 220, -420, 500);
+    this.look.copy(this.lookGoal);
+  }
+
+  play(name: Clip, fade = 0.35): void {
+    if (this.current === name && name !== 'roar') return;
+    const next = this.actions[name].reset();
+    next.timeScale = name === 'roar' ? scene3d.dragon.roarSpeed : 1;
+    if (name === 'roar') next.time = scene3d.dragon.roarFrom;
+    next.crossFadeFrom(this.actions[this.current], fade, false).play();
+    this.current = name;
+  }
+
+  lookAt(p: Vector3): void {
+    this.lookGoal.copy(p);
+  }
+
+  /** Breathes fire at a (moving) target; a new breath replaces the running one. */
+  breathe(target: () => Vector3, ms: number, power = 1, shape: Partial<JetShape> = {}): void {
+    const f = scene3d.fire;
+    this.breath = { target, ms, age: 0, power, shape: { rate: f.rate, size: f.size, life: f.life, spread: f.spread, ...shape } };
+  }
+
+  stopBreath(): void {
+    if (this.breath) this.breath.ms = Math.min(this.breath.ms, this.breath.age);
+  }
+
+  get breathing(): boolean { return !!this.breath; }
+
+  update(dt: number): void {
+    this.time += dt / 60;
+    this.mixer.update(dt / 60);
+    const b = this.breath;
+    const d = scene3d.dragon;
+    if (b) {
+      b.age += (dt * 1000) / 60;
+      this.lookGoal.copy(b.target());
+      if (b.age > b.ms + d.jawMs) this.breath = null;
+    }
+    const blowing = !!b && b.age > d.jawMs && b.age < b.ms + d.jawMs;
+    this.look.lerp(this.lookGoal, Math.min(1, dt * (b ? 0.16 : 0.045)));
+    // the roar clip throws the head back by itself: let it, unless there is fire to aim
+    this.aimGoal = b ? 1 : this.current === 'roar' ? 0 : d.gaze;
+    this.aim += (this.aimGoal - this.aim) * Math.min(1, dt * 0.1);
+    this.sway();
+    // the roar rears up: step back and down so the head stays on screen
+    const rear = this.current === 'roar' ? d.roarDrop : 0;
+    this.drop += (rear - this.drop) * Math.min(1, dt * 0.06);
+    this.group.position.set(d.x, -d.y - this.drop, d.z - this.drop * 1.5);
+    aimChain(this.chain, this.look, this.aim);
+
+    const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : 0.12 + 0.1 * Math.sin(this.time * 1.7);
+    this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 0.22);
+    this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
+    this.group.updateMatrixWorld(true);
+
+    if (b && blowing) this.fire.jet(this.mouth(), this.look, b.power, dt, b.shape);
+    this.skin.emissiveIntensity = d.glow * (0.8 + 0.2 * Math.sin(this.time * 2.3)) + this.fire.glow * 0.8;
+  }
+
+  /** Small procedural drift, so the idle loop never looks looped. */
+  private sway(): void {
+    const t = this.time;
+    this.look.x += Math.sin(t * 0.7) * 0.7;
+    this.look.y += Math.sin(t * 0.93) * 0.5;
+  }
+
+  /** World position of the open mouth. */
+  mouth(): Vector3 {
+    const [x, y, z] = scene3d.dragon.mouth;
+    return this.head.localToWorld(this.mouthAt.set(x, y, z));
+  }
+}

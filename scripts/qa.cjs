@@ -16,7 +16,7 @@ const { readdirSync, mkdirSync, existsSync } = require('fs');
 const { resolve } = require('path');
 
 const ROOT = resolve(__dirname, '..');
-const PORT = 3123;
+const PORT = Number(process.env.QA_PORT || 3123); // separate ports let games run in parallel
 const BASE = `http://localhost:${PORT}/v-slot/`;
 const OUT = resolve(ROOT, 'qa-shots');
 const LANGS = ['en', 'ru'];
@@ -124,7 +124,8 @@ async function main() {
     if (bought) {
       const after = await page.evaluate(() => window.__vslot.state());
       if (before.balance - after.balance <= before.totalBet) problems.push(`${where}: buy took only ${before.balance - after.balance}`);
-      await waitEvent('featureStart', t, 20000);
+      // Software WebGL draws the 3D game at a few fps and slow frames stretch game time.
+      await waitEvent('featureStart', t, 60000);
       await waitEvent('featureEnd', t, 180000);
     }
     console.log(`${id}: ok${hasFeature ? ' (feature played)' : ' (no feature in this game)'}${bought ? ', feature buy ok' : ''}`);

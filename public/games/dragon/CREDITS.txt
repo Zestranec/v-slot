@@ -1,0 +1,4 @@
+dragon.glb - "Red Dragon" by absol (absol_cg)
+https://sketchfab.com/3d-models/red-dragon-d53fe00255334386a0fd1f4ac2858cab
+License: Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Changes: repainted textures, added an emissive map, removed unused animations, compressed.

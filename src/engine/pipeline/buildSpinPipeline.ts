@@ -1,5 +1,5 @@
 import { SpinPipeline, type SpinContext } from './SpinPipeline';
-import { getWinCategory } from '../ui/WinCelebration';
+import { getWinCategory } from '../ui/winCategory';
 import { computeAnticipation } from '../math/anticipation';
 import { debugging, forced } from '../core/devFlags';
 import { gameEvents } from '../core/GameEvents';
@@ -7,17 +7,15 @@ import { t } from '../i18n/I18n';
 import type { SlotConfig } from '../config/SlotConfig';
 import type { SpinResult } from '../math/types';
 import type { Hud, MathModel } from '../contracts';
-import type { ReelController } from '../reels/ReelController';
-import type { WinCelebration } from '../ui/WinCelebration';
-import type { WinBox } from '../ui/WinBox';
+import type { CelebrationPort, ReelsPort, WinBoxPort } from '../core/ports';
 
 export interface PipelineDeps {
   cfg: SlotConfig;
   slotMath: MathModel;
-  reelController: ReelController;
-  winCelebration: WinCelebration;
+  reelController: ReelsPort;
+  winCelebration: CelebrationPort;
   /** Status line + win amount (engine win box, placed by GameView.winBox). */
-  winBox: WinBox;
+  winBox: WinBoxPort;
   hud: Hud;
   isButtonHeld(): boolean;
   setBalance(b: number): void;

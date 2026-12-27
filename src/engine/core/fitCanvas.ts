@@ -1,7 +1,5 @@
-import type { Application } from 'pixi.js';
-
 /** Scale the canvas to fit the window (letterboxed, centred). Portrait-first. */
-export function fitCanvas(app: Application, width: number, height: number): void {
+export function fitCanvas(app: { canvas: HTMLCanvasElement }, width: number, height: number): void {
   const canvas = app.canvas;
   const apply = () => {
     const w = window.innerWidth;

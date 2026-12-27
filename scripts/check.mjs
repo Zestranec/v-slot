@@ -55,8 +55,8 @@ for (const file of tsFiles) {
     }
     if (rel[0] === 'games' && rel.length > 2 && target) {
       const ownGame = target[0] === 'games' && target[1] === rel[1];
-      // public engine entries: '@/engine' (index) and '@/engine/math' (pure, Node-safe)
-      const engineRoot = target[0] === 'engine' && (target.length === 1 || (target.length === 2 && target[1] === 'math'));
+      // public engine entries: '@/engine' (index) and '@/engine/math' (pure, Node-safe), '@/engine/headless' (no Pixi)
+      const engineRoot = target[0] === 'engine' && (target.length === 1 || (target.length === 2 && ['math', 'headless'].includes(target[1])));
       if (target[0] === 'engine' && !engineRoot) err(file, `deep engine import "${spec}" — import from '@/engine' (add an export to src/engine/index.ts)`);
       else if (!ownGame && !engineRoot) err(file, `game imports outside its folder: "${spec}"`);
       if (rel[2] === 'manifest.ts' && !typeOnly && !dynamic) err(file, `manifest must be light: use "import type" or dynamic import() for "${spec}"`);
@@ -66,6 +66,19 @@ for (const file of tsFiles) {
     }
   }
 }
+
+// '@/engine/headless' must stay Pixi-free at runtime (StandaloneGames would load Pixi for nothing)
+const seen = new Set();
+const visit = (file, via) => {
+  if (seen.has(file)) return;
+  seen.add(file);
+  for (const { spec, typeOnly } of importsOf(readFileSync(file, 'utf8'))) {
+    if (typeOnly) continue;
+    if (spec === 'pixi.js') err(file, `imports pixi.js but is reachable from engine/headless.ts (via ${via})`);
+    if (spec.startsWith('.')) visit(resolve(dirname(file), `${spec}.ts`), relative(SRC, file));
+  }
+};
+visit(resolve(SRC, 'engine/headless.ts'), 'headless.ts');
 
 // 3 ───────────────────────────────────────────────────────────────────────────
 const gamesDir = resolve(SRC, 'games');

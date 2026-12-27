@@ -1,4 +1,4 @@
-import type { GameManifest } from '@/engine';
+import type { GameManifest } from '@/engine/headless';
 
 export const manifest: GameManifest = {
   id: 'dragon',

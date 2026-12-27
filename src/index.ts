@@ -1,10 +1,10 @@
-import { SlotGame, applySeed, detectLanguage, detectPlayMode, i18n } from '@/engine';
+import { applySeed, detectLanguage, detectPlayMode, i18n } from '@/engine/headless';
 import { GAMES } from './games/registry';
-import { Lobby } from './lobby/Lobby';
 
 /**
  * Router: `?game=<id>` launches that game, anything else shows the lobby.
  * Switching games reloads the page, so every game starts from a clean slate.
+ * Pixi is loaded only when needed (lobby + engine games, not StandaloneGames).
  */
 async function boot(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
@@ -15,6 +15,7 @@ async function boot(): Promise<void> {
   await i18n.load(lang, manifest ? ['common', manifest.id] : ['common']);
 
   if (!manifest) {
+    const { Lobby } = await import('./lobby/Lobby');
     new Lobby(GAMES, (pick) => {
       const next = new URLSearchParams(params);
       next.set('game', pick);
@@ -25,6 +26,11 @@ async function boot(): Promise<void> {
 
   document.title = `${i18n.t('game.title', {}, manifest.title)} — V-Slot`;
   const def = await manifest.load();
+  if ('launch' in def) {
+    await def.launch();
+    return;
+  }
+  const { SlotGame } = await import('@/engine');
   await def.loadAssets?.();
   await new SlotGame(def).init();
 }

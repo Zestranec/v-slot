@@ -2,8 +2,9 @@ import { Container, Text, TextStyle } from 'pixi.js';
 import { vGradient, shadow } from './textStyle';
 import type { SlotConfig } from '../config/SlotConfig';
 import { t } from '../i18n/I18n';
+import type { WinCategory } from './winCategory';
 
-export type WinCategory = 'big' | 'huge' | 'epic' | 'max';
+export type { WinCategory };
 
 const FONT_SIZE = 88;
 const LINE_HALF = FONT_SIZE * 0.58;  // half gap between the two lines
@@ -180,15 +181,4 @@ export class WinCelebration {
     }
     this.container.visible = false;
   }
-}
-
-/** Maps win ÷ total bet to a banner category using cfg.celebration thresholds. */
-export function getWinCategory(cfg: SlotConfig, winAmount: number, totalBet: number): WinCategory | null {
-  const x = winAmount / totalBet;
-  const t = cfg.celebration;
-  if (x >= t.max)  return 'max';
-  if (x >= t.epic) return 'epic';
-  if (x >= t.huge) return 'huge';
-  if (x >= t.big)  return 'big';
-  return null;
 }

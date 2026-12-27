@@ -1,7 +1,6 @@
 import type { SlotConfig } from '../config/SlotConfig';
-import type { LineInfo } from '../ui/LineInfo';
 import type { SpinResult } from '../math/types';
-import type { ReelController } from '../reels/ReelController';
+import type { LineInfoPort, ReelsPort } from './ports';
 import { t } from '../i18n/I18n';
 import { formatMoney } from '../utils/Money';
 
@@ -9,7 +8,7 @@ import { formatMoney } from '../utils/Money';
 export class WinCycle {
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private cfg: SlotConfig, private reels: ReelController, private lineInfo: LineInfo) {}
+  constructor(private cfg: SlotConfig, private reels: ReelsPort, private lineInfo: LineInfoPort) {}
 
   start(result: SpinResult, lineBet: number): void {
     if (result.wins.length === 0) return;

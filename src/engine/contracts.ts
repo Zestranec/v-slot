@@ -109,6 +109,15 @@ export interface GameDefinition {
   createView(actions: GameActions): GameView;
 }
 
+/**
+ * A game that brings its own renderer (e.g. three.js): it builds and runs
+ * everything itself on top of '@/engine/headless'; the engine only starts it.
+ */
+export interface StandaloneGame {
+  readonly config: SlotConfig;
+  launch(): Promise<void>;
+}
+
 /** Lightweight lobby entry; `load` lazily imports the game bundle. */
 export interface GameManifest {
   id: string;
@@ -118,5 +127,5 @@ export interface GameManifest {
   thumbnail: string;
   /** Card accent colour. */
   accent: number;
-  load(): Promise<GameDefinition>;
+  load(): Promise<GameDefinition | StandaloneGame>;
 }

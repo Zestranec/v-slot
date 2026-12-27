@@ -4,6 +4,7 @@ import { Reel } from './Reel';
 import { DropReel } from './DropReel';
 import type { ReelView } from './ReelView';
 import { AnticipationDirector } from './AnticipationDirector';
+import { AnticipationFX } from '../fx/AnticipationFX';
 import { WinPresenter } from './WinPresenter';
 import { gameEvents } from '../core/GameEvents';
 import { SymbolFactory } from '../symbols/SymbolFactory';
@@ -77,8 +78,9 @@ export class ReelController {
 
     // Above the reels, below winners: feature sticky cells, then anticipation FX
     this.container.addChild(this.overlay);
-    this.anticipation = new AnticipationDirector(cfg, this.reels);
-    this.container.addChild(this.anticipation.fx.container);
+    const teaseFx = new AnticipationFX(cfg);
+    this.anticipation = new AnticipationDirector(cfg, this.reels, teaseFx);
+    this.container.addChild(teaseFx.container);
 
     // Win layer (above mask — winning symbols render here unclipped)
     this.wins = new WinPresenter(cfg, this.reels);
