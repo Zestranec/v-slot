@@ -15,7 +15,7 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 | `world/` | Background: `scenery` = the painted castle / mountains / lava of the original mockup as a 3D relief (depth map → real distances, so camera drift gives parallax) with a shader for running lava, clouds, glints, fire light and night; `embers`; `World` = camera drift, night mode |
 | `creature/` | `Dragon` (clips + procedural neck aim, jaw, mouth), `aim` (pure, tested), `FireBreath` (GPU particles + point light), `DragonDirector` (what the dragon does on which game event) |
 | `reels/` | `Tile` (3D slab, win pop, coin-flip landing), `Reel3D` (strip motion), `Reels3D` (`ReelsPort`, sticky wilds), `TeaseFX` / `FlameBorder`, `ReelFrame` |
-| `ui/` | `Controls` + `Button3D`, `WinBox3D` + `Coins`, `BuyDialog`, `FieldText` (big words in the empty reel field), `Overlays` (line info, turbo words), `NestMeter`, `order` (draw order) |
+| `ui/` | `Controls` + `Button3D`, `WinBox3D` + `Coins`, `BuyDialog`, `FieldText` (big words in the empty reel field), `Overlays` (line info, turbo words), `NestMeter` (two plates on the frame, in the main layer: the dragon's head hangs over them; `scene3d.nestMeter`), `order` (draw order) |
 | `NestPlayer.ts` | Plays the Dragon's Nest round |
 | `NestShow.ts` | The dragon's flights into the nest and back (`creature/flight.ts` paths, `reels/Shatter` debris, `reels/Portal` burning hole, `gl/Timeline` game clock) |
 | `math/`, `strips.json`, `tools/build-reels.mjs`, `tools/simulate.ts` | Math (unchanged, pure) |

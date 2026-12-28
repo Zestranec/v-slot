@@ -1,24 +1,27 @@
 import { AdditiveBlending, Group, InstancedMesh, MeshBasicMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
 import { t } from '@/engine/headless';
-import { config } from '../config';
+import { config, scene3d } from '../config';
 import { Label, Plate, type LabelStyle } from '../gl/Label';
 import { ORDER } from './order';
 
-const W = config.reelAreaWidth * 0.86;
-const X = config.reelOffsetX + config.reelAreaWidth / 2;
-const Y = config.reelOffsetY! - 19;
+/** Plates on the frame, game px: spins on the left, winnings on the right, room for the dragon's head in between. */
+const M = scene3d.nestMeter;
+const PAD = 14;
 const TEXT: LabelStyle = { size: 17, fill: ['#FFF3C4', '#FFC94A'], stroke: '#2A0A00', strokeWidth: 3 };
 const TAIL = 12;
 
 interface Comet { from: Vector3; to: Vector3; age: number; ms: number; side: number; done: () => void }
 
-/** Plate over the reels: "FREE SPINS 3 … NEST 12.00"; new respins fly in as fire comets. */
+/**
+ * "FREE SPINS 3" and "NEST 12.00" on the frame; new respins fly in as fire comets.
+ * Part of the 3D scene: the dragon's head hangs over the plates, not under them.
+ */
 export class NestMeter {
   readonly group = new Group();
   private plate = new Group();
-  private label = new Label({ ...TEXT, align: 'left', maxWidth: W * 0.3 }, ORDER.meter + 1).at(-W / 2 + 16, 0);
+  private label = new Label({ ...TEXT, align: 'left', maxWidth: M.spins.w - 66 }, ORDER.meter + 1).at(M.spins.x + PAD, M.y);
   private count = new Label({ ...TEXT, size: 23, fill: ['#FFFFFF', '#FFD34A'] }, ORDER.meter + 1);
-  private total = new Label({ ...TEXT, align: 'right', maxWidth: W * 0.48 }, ORDER.meter + 1).at(W / 2 - 16, 0);
+  private total = new Label({ ...TEXT, align: 'right', maxWidth: M.total.w - PAD * 2 }, ORDER.meter + 1).at(M.total.x + M.total.w - PAD, M.y);
   private bounce = 1;
   private comets: Comet[] = [];
   private sparks = new InstancedMesh(
@@ -27,8 +30,13 @@ export class NestMeter {
   private o = new Object3D();
 
   constructor() {
-    this.plate.position.set(X, -Y, 0);
-    this.plate.add(new Plate(ORDER.meter, { inner: false }).size(W, 31), this.label, this.count, this.total);
+    const plates = [M.spins, M.total].map(({ x, w }) => new Plate(ORDER.meter, { inner: false }).size(w, M.h).at(x + w / 2, M.y));
+    this.plate.add(...plates, this.label, this.count, this.total);
+    for (const p of [...plates, this.label, this.count, this.total]) p.material.depthTest = true;
+    // in front of the frame relief, at the same place on the screen
+    const k = 1 - M.z / scene3d.cameraDistance;
+    this.plate.scale.set(k, k, 1);
+    this.plate.position.set((config.canvas.width / 2) * (1 - k), (-config.canvas.height / 2) * (1 - k), M.z);
     this.plate.visible = this.sparks.visible = false;
     this.sparks.frustumCulled = false;
     this.sparks.renderOrder = ORDER.comet;
@@ -44,7 +52,7 @@ export class NestMeter {
 
   setRespins(n: number): void {
     this.count.set(String(n));
-    this.count.at(-W / 2 + 16 + this.label.width + 12 + this.count.width / 2, 0);
+    this.count.at(M.spins.x + PAD + this.label.width + 10 + this.count.width / 2, M.y);
   }
 
   setTotal(amount: string): void { this.total.set(t('feature.collected', { amount })); }
@@ -52,7 +60,7 @@ export class NestMeter {
   hide(): void { this.plate.visible = false; }
 
   fly(from: Vector3, ms: number): Promise<void> {
-    const to = new Vector3(X + this.count.position.x, -Y, 40);
+    const to = new Vector3(this.count.position.x, -M.y, 40);
     return new Promise((done) => { this.comets.push({ from, to, age: 0, ms, side: Math.random() < 0.5 ? -1 : 1, done }); });
   }
 
