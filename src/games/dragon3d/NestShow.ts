@@ -97,6 +97,7 @@ export class NestShow {
     const { reels, frame } = this.p;
     this.shatter.reset();
     frame.mend();
+    reels.clearWins(); // lights on again after the hatching
     reels.enter(grid, side, S.enterMs * k);
     await this.time.run(S.enterMs * k, (p) => { if (p > 0.6) frame.separators = true; });
   }

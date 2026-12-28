@@ -109,6 +109,9 @@ export class DragonDirector {
     this.dragon.breathe(() => at, ms, 0.9, { size: 84, life: 0.5, spread: 0.1 });
   }
 
+  /** Keeps an eye on something (a hatching egg). */
+  watch(at: Vector3): void { this.dragon.lookAt(at); }
+
   /** The player tapped somewhere: the dragon glances there. */
   notice(x: number, y: number): void {
     if (this.dragon.breathing) return;

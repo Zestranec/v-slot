@@ -60,6 +60,13 @@ export class CanvasPlane extends Mesh<PlaneGeometry, MeshBasicMaterial> {
 
   protected end(): void { this.material.map!.needsUpdate = true; }
 
+  dispose(): void {
+    this.removeFromParent();
+    this.geometry.dispose();
+    this.material.map?.dispose();
+    this.material.dispose();
+  }
+
   get alpha(): number { return this.material.opacity; }
   set alpha(v: number) { this.material.opacity = v; }
 }

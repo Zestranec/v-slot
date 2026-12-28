@@ -1,10 +1,14 @@
 /** Shape of config.json → "respin" (Dragon's Nest feature).  */
 export interface RespinConfig {
-  /** Base-game scatters → respins each one grants (egg 1, dragon "super scatter" 3). */
-  scatters: Record<string, number>;
+  /** The base-game scatter (the egg). */
+  scatter: string;
+  /** Every triggering egg hatches min…max free spins, each number equally likely. */
+  hatch: { min: number; max: number };
+  /** Pay symbols of the base reels; every other pay symbol (the treasures) lives in the nest only. */
+  letters: string[];
   /** Symbol that sticks during the respins and substitutes on lines (the wild); no cash value of its own. */
   sticky: string;
-  /** Scatters (any mix) needed anywhere on screen. */
+  /** Scatters needed anywhere on screen. */
   trigger: number;
   /** Respins added by every new sticky wild (+1). */
   perWild: number;

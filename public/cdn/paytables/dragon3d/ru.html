@@ -50,12 +50,10 @@
   <h2>Гнездо дракона</h2>
   <div class="card nest">
     <div class="row"><img src="{{asset:symbols/egg.jpg}}" alt="">
-      <div><b style="color:var(--gold);font-size:18px">{{symbol:egg}} — СКАТТЕР</b><br>Даёт <b>1 фриспин</b>.</div></div>
-    <div class="row" style="margin-top:10px"><img src="{{asset:symbols/dragon.jpg}}" alt="">
-      <div><b style="color:var(--gold);font-size:18px">{{symbol:dragon}} — СУПЕРСКАТТЕР</b><br>Даёт <b>3 фриспина</b>.</div></div>
-    <p>3 и более скаттеров в любом месте (Яйца и Драконы в любом сочетании) будят дракониху и запускают фриспины <b>«Гнездо дракона»</b>. Пример: 2 Яйца + 1 Дракон = 5 фриспинов.</p>
+      <div><b style="color:var(--gold);font-size:18px">{{symbol:egg}} — СКАТТЕР</b><br>Даёт <b>от 1 до 5 фриспинов</b>.</div></div>
+    <p>3 и более Яиц в любом месте запускают фриспины <b>«Гнездо дракона»</b>. Из каждого Яйца вылупляется дракончик и приносит случайное число фриспинов: <b>1, 2, 3, 4 или 5</b>, каждое с равным шансом. Фриспины всех Яиц складываются. Пример: 2 + 5 + 3 = 10 фриспинов.</p>
     <ol>
-      <li>Наступает ночь, и гнездо открывается: у него свои барабаны с {{symbol:wild}} и символами сокровищ — Яиц и Драконов там нет. Скаттеры только запускают игру.</li>
+      <li>Наступает ночь, и гнездо открывается: на его барабанах только сокровища и {{symbol:wild}}, без букв, цифр и Яиц.</li>
       <li>Каждый выпавший {{symbol:wild}} <b>прилипает</b> до конца игры и добавляет <b>+1 фриспин</b>.</li>
       <li>Липкие {{symbol:wild}} заменяют любой символ и сами по себе ничего не платят.</li>
       <li>Выигрыши по линиям платят на каждом фриспине; когда фриспины заканчиваются, выплачивается <b>общий выигрыш</b> гнезда.</li>
@@ -65,15 +63,20 @@
   <h2>Покупка бонуса</h2>
   <div class="card nest">
     <div class="row"><img src="{{asset:ui/buy.png}}" alt="" style="width:72px;box-shadow:none">
-      <div>Кнопка с <b>корзиной</b> (справа внизу) сразу запускает <b>«Гнездо дракона»</b> за <b>{{buyCost}}</b> — 28× текущей ставки. На купленном спине всегда выпадает 3 и более скаттеров, фриспины считаются и играются как обычно.</div></div>
+      <div>Кнопка с <b>корзиной</b> (справа внизу) сразу запускает <b>«Гнездо дракона»</b> за <b>{{buyCost}}</b> — 47× текущей ставки. На купленном спине всегда выпадает 3 и более Яиц, фриспины считаются и играются как обычно.</div></div>
   </div>
 
-  <h2>Символы</h2>
+  <h2>Сокровища — только во фриспинах</h2>
   <div class="grid">
+    <div class="card sym"><div class="n">{{symbol:dragon}}</div><img src="{{asset:symbols/dragon.jpg}}" alt=""><div class="p">4 × {{pay:dragon:4}}<br>3 × {{pay:dragon:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:chest}}</div><img src="{{asset:symbols/chest.jpg}}" alt=""><div class="p">4 × {{pay:chest:4}}<br>3 × {{pay:chest:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:gold}}</div><img src="{{asset:symbols/gold.jpg}}" alt=""><div class="p">4 × {{pay:gold:4}}<br>3 × {{pay:gold:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:crystal}}</div><img src="{{asset:symbols/crystal.jpg}}" alt=""><div class="p">4 × {{pay:crystal:4}}<br>3 × {{pay:crystal:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:goblet}}</div><img src="{{asset:symbols/goblet.jpg}}" alt=""><div class="p">4 × {{pay:goblet:4}}<br>3 × {{pay:goblet:3}}</div></div>
+  </div>
+
+  <h2>Буквы и цифры — только в основной игре</h2>
+  <div class="grid">
     <div class="card sym"><div class="n">{{symbol:A}}</div><img src="{{asset:symbols/A.jpg}}" alt=""><div class="p">4 × {{pay:A:4}}<br>3 × {{pay:A:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:K}}</div><img src="{{asset:symbols/K.jpg}}" alt=""><div class="p">4 × {{pay:K:4}}<br>3 × {{pay:K:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:Q}}</div><img src="{{asset:symbols/Q.jpg}}" alt=""><div class="p">4 × {{pay:Q:4}}<br>3 × {{pay:Q:3}}</div></div>

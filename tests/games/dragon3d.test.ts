@@ -10,16 +10,13 @@ const LINES = cfg.paylines.length;
 
 describe.each<MathMode>(['real', 'demo'])('Dragon 3D math (%s profile)', (mode) => {
   const profile = buildProfile(raw, strips, mode);
-  const { scatters, sticky, perWild, trigger } = profile.respin;
-  const scatterIds = Object.keys(scatters);
+  const { scatter, hatch, letters, sticky, perWild, trigger } = profile.respin;
+  const treasures = Object.keys(cfg.paytable).filter(s => !letters.includes(s));
 
-  it('keeps the sticky wild in the nest only and the scatters (egg, dragon) in the base only', () => {
-    expect(profile.reels.flat()).not.toContain(sticky);
-    expect(profile.nest.flat()).toContain(sticky);
-    for (const s of scatterIds) {
-      expect(profile.reels.flat()).toContain(s);
-      expect(profile.nest.flat()).not.toContain(s);
-    }
+  it('base reels hold letters and eggs only, free-spin reels treasures and wilds only (no letters)', () => {
+    const on = (reels: string[][]) => [...new Set(reels.flat())].sort();
+    expect(on(profile.reels)).toEqual([...letters, scatter].sort());
+    expect(on(profile.nest)).toEqual([...treasures, sticky].sort());
   });
 
   it('first screen: a real base stop without a win, a trigger or a wild', () => {
@@ -29,14 +26,16 @@ describe.each<MathMode>(['real', 'demo'])('Dragon 3D math (%s profile)', (mode) 
       const grid = math.initialGrid();
       grid.flat().forEach(s => expect(onStrips.has(s)).toBe(true));
       expect(evaluateLines(cfg, grid)).toHaveLength(0);
-      expect(grid.flat().filter(s => s in scatters).length).toBeLessThan(trigger);
+      expect(grid.flat().filter(s => s === scatter).length).toBeLessThan(trigger);
       expect(grid.flat()).not.toContain(sticky);
     }
   });
 
-  it('base and nest strips can land every paytable combination (3×, 4× of each symbol)', () => {
-    expect(missingCombosOnStrips(cfg, profile.reels)).toEqual([]);
-    expect(missingCombosOnStrips(cfg, profile.nest)).toEqual([]);
+  it('every paytable combination can land: 3×, 4× of each letter on the base reels, of each treasure in the nest', () => {
+    const missing = (reels: string[][], own: string[]) => missingCombosOnStrips(cfg, reels).filter(c => own.includes(c.split('×')[0]));
+    expect(letters.length + treasures.length).toBe(Object.keys(cfg.paytable).length);
+    expect(missing(profile.reels, letters)).toEqual([]);
+    expect(missing(profile.nest, treasures)).toEqual([]);
   });
 
   describe('forced features', () => {
@@ -45,26 +44,32 @@ describe.each<MathMode>(['real', 'demo'])('Dragon 3D math (%s profile)', (mode) 
 
     beforeAll(() => expect(rounds.every(r => r.feature)).toBe(true));
 
-    it('needs 3+ scatters and grants egg = 1, dragon = 3 respins', () => {
+    it('needs 3+ eggs; each one hatches 1–5 respins, every number equally often', () => {
+      expect(hatch).toEqual({ min: 1, max: 5 });
+      const seen: Record<number, number> = {};
       for (const r of rounds) {
         const f = r.feature!;
         expect(f.trigger.length).toBeGreaterThanOrEqual(trigger);
-        const symbols = f.trigger.map(([reel, row]) => r.grid[reel][row]);
-        symbols.forEach(s => expect(scatterIds).toContain(s));
-        expect(f.initialRespins).toBe(symbols.reduce((n, s) => n + scatters[s], 0));
+        f.trigger.forEach(([reel, row]) => expect(r.grid[reel][row]).toBe(scatter));
+        expect(f.triggerSpins).toHaveLength(f.trigger.length);
+        f.triggerSpins!.forEach((n) => { seen[n] = (seen[n] ?? 0) + 1; });
+        expect(f.initialRespins).toBe(f.triggerSpins!.reduce((a, b) => a + b, 0));
       }
+      expect(Object.keys(seen).map(Number)).toEqual([1, 2, 3, 4, 5]);
+      const mean = Object.values(seen).reduce((a, b) => a + b, 0) / 5;
+      Object.values(seen).forEach(n => expect(Math.abs(n / mean - 1)).toBeLessThan(0.25));
     });
 
     it('starts the nest empty: scatters do not stay or turn into wilds', () => {
       for (const r of rounds) expect(r.feature!.initialSticky).toEqual([]);
     });
 
-    it('never shows a scatter during respins and keeps sticky wilds in place', () => {
+    it('never shows an egg or a letter during respins and keeps sticky wilds in place', () => {
       for (const r of rounds) {
         const f = r.feature!;
         const stuck = new Set<string>();
         for (const step of f.steps) {
-          scatterIds.forEach(s => expect(step.grid.flat()).not.toContain(s));
+          expect(step.grid.flat().filter(s => s === scatter || letters.includes(s))).toEqual([]);
           stuck.forEach(k => { const [re, ro] = k.split(',').map(Number); expect(step.grid[re][ro]).toBe(sticky); });
           step.newSticky.forEach(c => { expect(c.symbol).toBe(sticky); stuck.add(`${c.reel},${c.row}`); });
         }
@@ -120,7 +125,7 @@ describe('Dragon 3D feature buy', () => {
  */
 describe.each<[MathMode, number, number]>([
   // mode, max share of MAX-banner features, max median (× bet)
-  ['real', 0.10, 25],
+  ['real', 0.13, 32],
   ['demo', 0.30, 50],
 ])('Dragon 3D feature win distribution (%s)', (mode, maxShare, maxMedian) => {
   it('keeps MAX wins rare and the median feature modest', () => {

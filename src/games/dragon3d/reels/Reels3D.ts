@@ -135,6 +135,14 @@ export class Reels3D implements ReelsPort {
     this.sticky.forEach(s => s.tile.stopWin());
   }
 
+  /** Dims the field (until clearWins) and takes the symbols of some cells off it. */
+  shade(taken: [number, number][], light: number): void {
+    this.eachCell((t, reel, row) => {
+      t.light = light;
+      if (taken.some(([c, r]) => c === reel && r === row)) t.hollow();
+    });
+  }
+
   private highlight(wins: WinResult[], decorate: (t: Tile) => void): void {
     if (!wins.length) return;
     const won = new Set(wins.flatMap(w => w.positions.map(([r, row]) => `${r},${row}`)));

@@ -64,6 +64,10 @@ function buildStrip(composition, seed) {
   throw new Error('Could not build strip without identical neighbours');
 }
 
+/** Pay symbols by where they live: letters only on the base reels, treasures only in the nest. */
+const LETTERS = cfg.respin.letters;
+const TREASURES = Object.keys(cfg.paytable).filter(s => !LETTERS.includes(s));
+
 const PROFILES = {
   real: { base: cfg.reelComposition, nest: cfg.respin.composition },
   demo: { base: cfg.demo?.reelComposition ?? cfg.reelComposition, nest: cfg.demo?.respin?.composition ?? cfg.respin.composition },
@@ -71,12 +75,13 @@ const PROFILES = {
 
 /**
  * Project rule: every paytable combination (symbol × 3, × 4, …) must be able
- * to land, else the paytable lies. Same logic as engine missingCombosOnStrips
+ * to land, else the paytable lies: letters on the base reels, treasures on the
+ * nest reels (`symbols` = the ones this strip set is responsible for). Same logic as engine missingCombosOnStrips
  * (math/combos.ts; the tests run that one): symbol on reels 0..n-1 and a
  * breaker (not the symbol, not wild) on reel n for a shorter combo.
  */
-function assertAllCombos(label, strips) {
-  const missing = Object.entries(cfg.paytable).flatMap(([sym, pays]) => Object.keys(pays).map(Number)
+function assertAllCombos(label, strips, symbols) {
+  const missing = Object.entries(cfg.paytable).filter(([sym]) => symbols.includes(sym)).flatMap(([sym, pays]) => Object.keys(pays).map(Number)
     .filter(n => strips.slice(0, n).some(r => !r.includes(sym))
       || (n < cfg.grid.cols && !strips[n].some(x => x !== sym && x !== cfg.wild)))
     .map(n => `${sym}×${n}`));
@@ -94,8 +99,8 @@ if (reportOnly) {
       reels: p.base.map((comp, i) => buildStrip(comp, 1000 + seed + i)),
       nest: p.nest.map((comp, i) => buildStrip(comp, 2000 + seed + i)),
     };
-    assertAllCombos(`${mode} base`, strips[mode].reels);
-    assertAllCombos(`${mode} nest`, strips[mode].nest);
+    assertAllCombos(`${mode} base`, strips[mode].reels, LETTERS);
+    assertAllCombos(`${mode} nest`, strips[mode].nest, TREASURES);
     console.log(`${mode}: base ${strips[mode].reels.map(r => r.length).join('/')}  nest ${strips[mode].nest.map(r => r.length).join('/')}`);
   }
   const rows = (arr) => arr.map(r => '      ' + JSON.stringify(r)).join(',\n');
@@ -168,15 +173,16 @@ function report(mode, reels) {
   });
 }
 
-// Design invariants: the sticky wild lives only in the nest, the scatters (egg, dragon) only in the base game.
+// Design invariants: letters + eggs on the base reels, treasures + the sticky wild in the nest, nothing else.
 for (const [mode, s] of Object.entries(strips)) {
-  const { scatters, sticky } = cfg.respin;
-  if (s.reels.some(r => r.includes(sticky))) throw new Error(`${mode}: "${sticky}" must not be on the base reels`);
-  for (const sc of Object.keys(scatters)) {
-    if (s.nest.some(r => r.includes(sc))) throw new Error(`${mode}: scatter "${sc}" must not be on the nest reels`);
-    if (!s.reels.some(r => r.includes(sc))) throw new Error(`${mode}: base reels need scatter "${sc}"`);
-  }
-  if (!s.nest.some(r => r.includes(sticky))) throw new Error(`${mode}: nest reels need "${sticky}"`);
+  const { scatter, sticky } = cfg.respin;
+  const check = (where, reels, allowed, must) => {
+    const alien = reels.flat().find(x => !allowed.includes(x));
+    if (alien) throw new Error(`${mode}: "${alien}" must not be on the ${where} reels`);
+    if (!reels.flat().includes(must)) throw new Error(`${mode}: ${where} reels need "${must}"`);
+  };
+  check('base', s.reels, [...LETTERS, scatter], scatter);
+  check('nest', s.nest, [...TREASURES, sticky], sticky);
 }
 
 for (const [mode, s] of Object.entries(strips)) report(mode, s.reels);

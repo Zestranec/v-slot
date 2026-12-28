@@ -10,10 +10,10 @@ type Rng = () => number;
  * Dragon Hoard 3D math: base reel strips + "Dragon's Nest" sticky respins.
  * Pure (no Pixi/DOM) so tools/simulate.ts can run it in Node.
  *
- * 3+ scatters anywhere (eggs and/or dragons, rc.scatters) start the nest;
- * respins = Σ per-scatter grants (egg 1, dragon 3). The scatters only start
- * the feature (they do not stay). Respins run on the nest strips (wild +
- * pay symbols, no scatters); every WILD (rc.sticky) that lands sticks and
+ * The base reels hold letters and eggs only. 3+ eggs anywhere (rc.scatter)
+ * start the nest: every egg hatches rc.hatch.min…max respins, drawn evenly.
+ * The eggs only start the feature (they do not stay). Respins run on the nest
+ * strips (wild + treasures, no letters, no eggs); every WILD (rc.sticky) that lands sticks and
  * adds rc.perWild respins (+1); sticky wilds substitute on lines and line
  * wins pay on every respin. Wilds pay nothing on their own. The round ends
  * when the respins run out or every cell holds a wild.
@@ -31,7 +31,7 @@ export class DragonMath implements MathModel {
     this.nest = profile.nest;
   }
 
-  /** `buyFeature`: bought feature — base spins are redrawn until they trigger the nest (natural trigger mix). */
+  /** `buyFeature`: bought feature — base spins are redrawn until they trigger the nest (3+ eggs). */
   spin(opts?: SpinOptions): SpinResult {
     const force = this.forceFeature || !!opts?.buyFeature;
     let result = this.base.spin();
@@ -40,8 +40,9 @@ export class DragonMath implements MathModel {
     }
     const trigger = this.scatters(result.grid);
     if (trigger.length >= this.rc.trigger) {
-      const grant = trigger.reduce((n, [r, row]) => n + this.rc.scatters[result.grid[r][row]], 0);
-      result.feature = this.playRespins(trigger, grant);
+      const { min, max } = this.rc.hatch;
+      const hatched = trigger.map(() => min + Math.floor(this.rng() * (max - min + 1)));
+      result.feature = this.playRespins(trigger, hatched);
     }
     return result;
   }
@@ -58,7 +59,7 @@ export class DragonMath implements MathModel {
 
   private scatters(grid: string[][]): [number, number][] {
     const out: [number, number][] = [];
-    grid.forEach((col, reel) => col.forEach((s, row) => { if (s in this.rc.scatters) out.push([reel, row]); }));
+    grid.forEach((col, reel) => col.forEach((s, row) => { if (s === this.rc.scatter) out.push([reel, row]); }));
     return out;
   }
 
@@ -67,7 +68,8 @@ export class DragonMath implements MathModel {
     return { reel, row, symbol: this.rc.sticky, value: 0 };
   }
 
-  private playRespins(trigger: [number, number][], initialRespins: number): FeatureRound {
+  private playRespins(trigger: [number, number][], hatched: number[]): FeatureRound {
+    const initialRespins = hatched.reduce((a, b) => a + b, 0);
     const { cols, rows } = this.cfg.grid;
     const cells = cols * rows;
     const sticky = new Map<string, StickyCell>();
@@ -96,7 +98,7 @@ export class DragonMath implements MathModel {
     }
 
     return {
-      kind: 'respins', trigger, initialSticky: [], initialRespins, steps,
+      kind: 'respins', trigger, triggerSpins: hatched, initialSticky: [], initialRespins, steps,
       reelSymbols: [...new Set(this.nest.flat())],
       collect: 0, fullBonus: 0, totalWin: lineWins,
     };

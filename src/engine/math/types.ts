@@ -41,6 +41,8 @@ export interface FeatureRound {
   reelSymbols?: string[];
   /** Scatter positions that triggered the feature. */
   trigger: [number, number][];
+  /** Respins granted by each trigger cell (same order), when they are worth different amounts. */
+  triggerSpins?: number[];
   /** Sticky cells at the start (usually the triggering scatters). */
   initialSticky: StickyCell[];
   initialRespins: number;

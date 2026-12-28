@@ -7,11 +7,12 @@ import { cellCenter } from './creature/DragonDirector';
 import type { FireBreath } from './creature/FireBreath';
 import type { Reels3D } from './reels/Reels3D';
 import type { NestMeter } from './ui/NestMeter';
+import type { HatchShow } from './HatchShow';
 import type { NestShow } from './NestShow';
 
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
-export interface NestStage { reels: Reels3D; meter: NestMeter; show: NestShow; director: DragonDirector; fire: FireBreath }
+export interface NestStage { reels: Reels3D; meter: NestMeter; show: NestShow; hatch: HatchShow; director: DragonDirector; fire: FireBreath }
 
 /** What the free-spin reels show when they ride in: nest symbols without a win (reels 1 and 2 share no symbol, no wilds). */
 export function nestGrid(f: FeatureRound): string[][] {
@@ -25,7 +26,8 @@ export function nestGrid(f: FeatureRound): string[][] {
 
 /**
  * Plays the Dragon's Nest round decided by DragonMath (same script as the
- * engine RespinPlayer): scatters pulse → NestShow.intro (night, the dragon breaks
+ * engine RespinPlayer): the eggs pulse → hatch, each with its number
+ * of free spins (HatchShow) → NestShow.intro (night, the dragon breaks
  * the field) → free spins; every new WILD is set on fire by the dragon, sticks and
  * shoots a comet into the counter → NestShow.outro ("TOTAL WIN", dawn, base grid).
  */
@@ -33,7 +35,7 @@ export class NestPlayer {
   constructor(private s: NestStage) {}
 
   async play(f: FeatureRound, baseGrid: string[][], lineBet: number, fast: boolean): Promise<void> {
-    const { reels, meter, show, director, fire } = this.s;
+    const { reels, meter, show, hatch, director, fire } = this.s;
     const ft = config.featureTiming;
     const ms = (normal: number) => (fast ? normal * ft.fastFactor : normal);
     const money = (v: number) => formatMoney(config, v * lineBet);
@@ -44,6 +46,7 @@ export class NestPlayer {
     await wait(ms(ft.triggerMs));
     reels.clearWins();
     reels.setBlurPool(f.reelSymbols ?? null);
+    await hatch.play(f.trigger, f.triggerSpins ?? [], fast);
     await show.intro(f.initialRespins, nestGrid(f), fast);
 
     let respins = f.initialRespins;

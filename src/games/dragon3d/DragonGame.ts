@@ -23,6 +23,7 @@ import { WinBox3D } from './ui/WinBox3D';
 import { BuyDialog } from './ui/BuyDialog';
 import { FieldText } from './ui/FieldText';
 import { NestPlayer } from './NestPlayer';
+import { HatchShow } from './HatchShow';
 import { NestShow } from './NestShow';
 
 /**
@@ -49,6 +50,7 @@ export class DragonGame {
   private field = new Group();
   private text: FieldText;
   private show: NestShow;
+  private hatch: HatchShow;
   private buyDialog: BuyDialog;
   private paytable: HtmlPaytable;
   private winCycle: WinCycle;
@@ -66,6 +68,7 @@ export class DragonGame {
     this.show = new NestShow({
       reels: this.reels, frame: this.frame, world: this.world, director: this.director, fire: this.fire, text: this.text, field: this.field,
     });
+    this.hatch = new HatchShow({ reels: this.reels, director: this.director, fire: this.fire });
     this.buyDialog = new BuyDialog(this.taps);
     this.paytable = new HtmlPaytable(config, stage.canvas);
     this.controls = new Controls({
@@ -94,7 +97,7 @@ export class DragonGame {
 
   private buildPipeline(): SpinPipeline {
     const { reels, winBox, controls, wallet } = this;
-    const nest = new NestPlayer({ reels, meter: this.meter, show: this.show, director: this.director, fire: this.fire });
+    const nest = new NestPlayer({ reels, meter: this.meter, show: this.show, hatch: this.hatch, director: this.director, fire: this.fire });
     return buildSpinPipeline({
       cfg: config, slotMath: this.math, reelController: reels, winCelebration: this.celebration, winBox, hud: controls.hud,
       isButtonHeld: () => this.input.buttonHeld,
@@ -131,7 +134,7 @@ export class DragonGame {
       ...light(0xffe2c0, 2.2, 60, 40, 900), // key: warm, from the player's left shoulder
       ...light(0x7f9dff, 1.5, 560, -500, -350), // rim: the moon behind the dragon
       ...light(0xff5a18, 1.5, 270, 1500, 200), // bounce: lava below
-      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.meter.group, this.fire.mesh, this.world.embers,
+      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
     );
     hud.add(new AmbientLight(0xffffff, 0.5), ...light(0xfff0d8, 2.4, 100, 200, 900), this.controls.group);
     dim.add(this.winBox.shade);
@@ -150,6 +153,7 @@ export class DragonGame {
       this.victory.update(dt, winBox.onStage || this.celebration.onStage);
       this.director.update(dt);
       this.show.update(dt);
+      this.hatch.update(dt);
       this.world.update(dt, this.fire.glow);
       parts.forEach(p => p.update(dt));
     });

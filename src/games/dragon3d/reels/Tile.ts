@@ -32,6 +32,17 @@ const ring = (() => {
   return g;
 })();
 
+let empty: Texture | undefined;
+/** The dark border of the art stretched over a whole tile. */
+function emptyArt(): Texture {
+  if (!empty) {
+    empty = symbolTexture('egg').clone();
+    empty.repeat.set(0.001, 0.001);
+    empty.offset.set(0.02, 0.5);
+  }
+  return empty;
+}
+
 const FRAME_MS = 1000 / 60;
 
 /** One reel cell: a 3D slab with the symbol art in relief. Pops out, tilts and wears a gold ring when it wins. */
@@ -65,6 +76,12 @@ export class Tile extends Object3D {
     this.mat.map = this.mat.emissiveMap = this.mat.bumpMap = map;
     this.mat.bumpScale = scene3d.reels.relief;
     if (first) this.mat.needsUpdate = true;
+  }
+
+  /** The symbol has left its cell (a hatched egg): only the dark slab stays, until the next setSymbol. */
+  hollow(): void {
+    this.symbolId = '';
+    this.mat.map = this.mat.emissiveMap = this.mat.bumpMap = emptyArt();
   }
 
   /** 1 = lit, less = dimmed loser / spin blur. */
