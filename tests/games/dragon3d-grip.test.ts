@@ -39,7 +39,7 @@ describe('PawGrip', () => {
       const upper = add('arm1', group, 15);
       upper.position.x = x;
       const hand = add('arm3', add('arm2', upper, 9.35), 15);
-      for (const n of [1, 3, 5]) add(`finger00${n + 1}`, add(`finger00${n}`, hand, 1), 2);
+      for (const n of [1, 3, 5, 7, 9]) add(`finger${String(n + 1).padStart(3, '0')}`, add(`finger00${n}`, hand, 1), 2);
       hands.push(hand);
     }
     group.scale.setScalar(10.5);
@@ -62,5 +62,22 @@ describe('PawGrip', () => {
     let free = b;
     for (let i = 0; i < 120; i++) free = at(275, false);
     expect(free[0].distanceTo(b[0])).toBeGreaterThan(50);
+  });
+
+  it('reaches the frame from a body that leans back, and its curls do not add up', () => {
+    const { group, hands } = body();
+    const grip = new PawGrip(group);
+    const finger = hands[1].children[0];
+    const frame = (z: number) => { // a mixer that writes nothing: the clip stands still
+      group.position.set(260, -330, z);
+      grip.update(1, true);
+      group.updateMatrixWorld(true);
+      return hands.map(h => h.getWorldPosition(new Vector3()));
+    };
+    const near = frame(-60), turn = finger.quaternion.clone();
+    let far = near;
+    for (let i = 0; i < 50; i++) far = frame(-190);
+    near.forEach((p, i) => expect(p.distanceTo(far[i])).toBeLessThan(0.5));
+    expect(finger.quaternion.angleTo(turn)).toBeLessThan(1e-3);
   });
 });
