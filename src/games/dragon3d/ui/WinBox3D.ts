@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { formatMoney, gameEvents, planWinTicks, t, WIN_TIERS, type TickSegment, type WinBoxPort } from '@/engine/headless';
 import { config, uiAnchor } from '../config';
-import { FONT_TITLE, Label, Plate } from '../gl/Label';
+import { CanvasPlane, FONT_TITLE, Label, Plate } from '../gl/Label';
 import type { Taps } from '../gl/Taps';
 import { Coins } from './Coins';
 import { ORDER } from './order';
@@ -31,7 +31,8 @@ export function buildShade(order: number): Mesh<PlaneGeometry, MeshBasicMaterial
  */
 export class WinBox3D implements WinBoxPort {
   readonly group = new Group();
-  private shade = buildShade(ORDER.shade);
+  /** Goes to its own layer, under the dragon that circles around the words. */
+  readonly shade = buildShade(ORDER.shade);
   private coins = new Coins(ORDER.coins);
   private box = new Group();
   private title = new Group();
@@ -70,10 +71,14 @@ export class WinBox3D implements WinBoxPort {
     const win = new Label({ size: 42, font: FONT_TITLE, fill: ['#FFFFFF', '#FFE08A'], stroke: '#3A0A00', strokeWidth: 7, shadow: 5 }, ORDER.title, t('celebration.win')).at(0, 62);
     this.title.add(...this.tiers, win);
     this.title.position.set(this.stage.x, -(this.stage.y - (h * S.bigScale) / 2 - 104), 0);
-    this.group.add(this.shade, this.coins.mesh, this.title, this.box);
+    this.group.add(this.coins.mesh, this.title, this.box);
+    for (const o of [this.box, this.title]) o.traverse((p) => { if (p instanceof CanvasPlane) p.material.depthTest = true; });
     taps.add({ layer: 50, hit: () => this.away > 0, onTap: () => { this.skip(); } });
     this.pose();
   }
+
+  /** A BIG+ win is out on the reels. */
+  get onStage(): boolean { return this.awayGoal > 0; }
 
   setStatus(text: string): void {
     this.finish();

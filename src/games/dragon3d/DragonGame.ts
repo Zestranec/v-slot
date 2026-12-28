@@ -11,6 +11,7 @@ import type { Stage } from './gl/Stage';
 import { Taps } from './gl/Taps';
 import { World } from './world/World';
 import { Dragon } from './creature/Dragon';
+import { VictoryFlight } from './creature/VictoryFlight';
 import { DragonDirector } from './creature/DragonDirector';
 import { FireBreath } from './creature/FireBreath';
 import { ReelFrame } from './reels/ReelFrame';
@@ -38,6 +39,7 @@ export class DragonGame {
   private reels = new Reels3D();
   private fire = new FireBreath();
   private director: DragonDirector;
+  private victory: VictoryFlight;
   private controls: Controls;
   private winBox: WinBox3D;
   private lineInfo = new LineInfo3D();
@@ -58,6 +60,7 @@ export class DragonGame {
     this.taps = new Taps(stage.canvas);
     this.world = new World(stage);
     this.director = new DragonDirector(new Dragon(dragonModel(), this.fire), this.fire);
+    this.victory = new VictoryFlight(this.director, this.fire, stage);
     this.winBox = new WinBox3D(this.taps);
     this.text = new FieldText(this.taps);
     this.show = new NestShow({
@@ -113,7 +116,7 @@ export class DragonGame {
   }
 
   private buildScene(): void {
-    const { main, hud, over, renderer } = this.stage;
+    const { main, hud, dim, over, renderer } = this.stage;
     const { width: W, height: H } = config.canvas;
     main.environment = hud.environment = over.environment = buildEnvironment(renderer);
     const light = (color: number, power: number, x: number, y: number, z: number) => {
@@ -131,6 +134,7 @@ export class DragonGame {
       this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.meter.group, this.fire.mesh, this.world.embers,
     );
     hud.add(new AmbientLight(0xffffff, 0.5), ...light(0xfff0d8, 2.4, 100, 200, 900), this.controls.group);
+    dim.add(this.winBox.shade);
     over.add(
       new AmbientLight(0xffffff, 1), ...light(0xffffff, 2.5, 100, 0, 900), this.lineInfo.group, this.winBox.group,
       this.text.group, this.buyDialog.group, this.celebration.group,
@@ -140,8 +144,10 @@ export class DragonGame {
   start(): void {
     const { controls, winBox } = this;
     const parts = [this.reels, controls, winBox, this.text, this.frame, this.meter, this.celebration];
+    this.victory.warmUp();
     this.stage.start((dt) => {
       this.fire.update(dt);
+      this.victory.update(dt, winBox.onStage || this.celebration.onStage);
       this.director.update(dt);
       this.show.update(dt);
       this.world.update(dt, this.fire.glow);

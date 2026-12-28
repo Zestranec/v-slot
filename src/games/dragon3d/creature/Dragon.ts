@@ -94,11 +94,12 @@ export class Dragon {
     return [d.x, d.y + this.drop, d.z - this.drop * 1.5, d.scale, d.yaw, d.pitch];
   }
 
+  /** Where it is right now, flying or not. */
+  get at(): Pose { return this.pose ?? this.perch; }
+  get flying(): boolean { return !!this.pose; }
+
   /** Takes the dragon off its perch; `null` = back on it. */
-  fly(pose: Pose | null): void {
-    this.pose = pose;
-    if (pose) this.breath = null;
-  }
+  fly(pose: Pose | null): void { this.pose = pose; }
 
   lookAt(p: Vector3): void {
     this.lookGoal.copy(p);
@@ -135,9 +136,9 @@ export class Dragon {
     // the roar rears up: step back and down so the head stays on screen
     const rear = this.current === 'roar' ? d.roarDrop : 0;
     this.drop += (rear - this.drop) * Math.min(1, dt * 0.06);
-    const [x, y, z, scale, yaw, pitch] = this.pose ?? this.perch;
+    const [x, y, z, scale, yaw, pitch, roll] = this.at;
     this.group.position.set(x, -y, z);
-    this.group.rotation.set(pitch, yaw, 0);
+    this.group.rotation.set(pitch, yaw, roll ?? 0, roll === undefined ? 'XYZ' : 'YXZ');
     this.group.scale.setScalar(scale);
     this.lift.value += ((this.pose ? 0 : d.headLift) - this.lift.value) * Math.min(1, dt * 0.2);
     aimChain(this.chain, this.look, this.aim);

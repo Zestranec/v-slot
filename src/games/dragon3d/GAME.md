@@ -25,7 +25,7 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 
 **Scenery tuning:** `scene3d.scenery.near` = distance of the nearest ground (must match `NEAR` in `scene.py`), `sway` = camera drift in x / y / z; `scene3d.frame` = top of the frame art (mockup px), its z and own light.
 
-**Layers** (each with a fresh depth buffer): world (own camera) → main (dragon, frame, reels, fire) → hud → over (windows, win show). The shared perspective camera is calibrated so that plane z = 0 equals game pixels: a mesh at `(x, -y, 0)` sits at game px `(x, y)`, z > 0 comes towards the player.
+**Layers** (each with a fresh depth buffer): world (own camera) → main (dragon, frame, reels, fire) → hud → dim → over (windows, win show). The shared perspective camera is calibrated so that plane z = 0 equals game pixels: a mesh at `(x, -y, 0)` sits at game px `(x, y)`, z > 0 comes towards the player.
 
 ## The dragon
 Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer and `public/games/dragon3d/CREDITS.txt` must stay.** Clips `idle`, `roar`, `fly` (`fly` = every scripted flight). Each frame the clip poses the body, then `aimChain` bends neck and head to the look target and the jaw opens; fire starts at the mouth. The body stands behind the frame, but head and neck are depth-tested `dragon.headLift` px closer to the player (`creature/headLift.ts`), so the muzzle always hangs over the reels, popped-out winners and the flames of sticky wilds (`reels.flameLift`), never inside them; flights switch it off.
@@ -35,7 +35,7 @@ Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer 
 | idle | looks around, glances at taps, breathes a long flame every 9–15 s, sometimes roars |
 | `spinStart` / `symbolLanding` | watches the reels / the landed egg or medal |
 | `anticipationStart` | breathes on the teasing column until it lands |
-| `winTier` (BIG+) | roars, sweeps fire over the reels on every tier |
+| `winTier` (BIG+) | circles around the words and breathes fire at every new tier (`VictoryFlight`) |
 | `featureStart` / `featureEnd` | roars, then `NestShow` flies it / goes back to its idle life |
 | new WILD in the nest | sets the cell on fire |
 
@@ -66,6 +66,7 @@ Instanced coins / fire, GPU-only particle motion, an invisible depth card stops 
   - In: night falls, the dragon dives behind the reels → rams them from behind (`knocks`) → bursts out over the player's head, tiles and stone splinters fly, a burning hole stays in the frame → "CONGRATULATIONS! / YOU WON / N / FREE SPINS" in the hole (`feature.intro`, `feature.won`, `feature.spins` with plural forms) while it circles back to its perch → the free-spin reels ride in from below.
   - Out: the dragon dives through the field into the depth, the symbols are dragged along → "TOTAL WIN" + counting amount (`feature.total`) → dawn, the base reels come down with the triggering screen, the dragon climbs back up.
   - The words stay `featureTiming.introMs` / `outroMs`; a tap shows the final amount, the next one closes. Turbo / quick shorten everything (`fastFactor`, not below `show.minFast`).
+- **BIG … MAX wins** (`creature/VictoryFlight`, numbers in `scene3d.victory`): the dragon leaves the frame and circles around the words, breathing fire at every new tier, then flies home. For the circles its body and the fire move to the `over` scene, where the words are depth-tested (z = 0) — it passes behind them up high and in front of them down low; the dimming lives in its own `dim` scene below. Quick spins: the flying words stay long enough for a circle; the 0.5 s turbo banner only gets a sweep of fire. Whoever starts a flight takes the dragon over (`DragonDirector.take`), so the nest can interrupt it.
 - **Feature buy** (`buyFeature.cost`, demo: `demo.buyFeature`): **28× bet** in both profiles. `DragonMath.spin({ buyFeature: true })` redraws base spins until 3+ scatters land (natural egg/dragon mix), so a bought round = trigger spin (≈0.4× bet) + nest (≈26.7×) ≈ 27.1× bet → **buy RTP ≈96.7%** real, ≈229% demo (`npm run dragon3d:sim` prints the "Feature buy" line).
 - `build-reels.mjs` enforces: wild never on base strips, scatters never on nest strips, wild present in the nest. Strips are drawn constructively (seeded, no identical neighbours).
 - Retune: edit compositions → `npm run dragon3d:reels` (`-- --strips-only` skips the slow exact base report while only the nest changes) → `npm run dragon3d:sim -- real` and `-- demo` ("Exact trigger" line + exact base RTP; "Feature win dist" / "Feature banners" show how often features hit BIG…MAX) → update `rtp` / `demo.rtp`, the buy price and this table. `tests/games/dragon.test.ts` fails if MAX banners stop being rare.

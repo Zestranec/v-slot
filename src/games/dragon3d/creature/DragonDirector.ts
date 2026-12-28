@@ -17,7 +17,7 @@ const between = ([a, b]: number[]) => a + Math.random() * (b - a);
 /**
  * What the dragon does and when. Listens to gameEvents only (Hard Rule 10):
  * watches the spin, spits fire on a teasing reel (the flights into and out of the nest
- * are NestShow's), roars on every BIG+ tier, and lives its own life while idle.
+ * are NestShow's), leaves the BIG+ shows to VictoryFlight, and lives its own life while idle.
  */
 export class DragonDirector {
   private idleIn = scene3d.idle.firstMs;
@@ -53,13 +53,26 @@ export class DragonDirector {
       if (category && this.fast) this.sweep(900, 1);
       this.rest();
     });
-    on('winTier', ({ category }) => {
-      if (category === 'big') dragon.play('roar');
-      this.sweep(1500, 1.1);
-    });
     on('featureStart', () => { this.feature = true; dragon.stopBreath(); dragon.play('roar'); }); // NestShow takes over
     on('featureEnd', () => { this.feature = false; this.rest(); });
   }
+
+  // ── who steers: a new flight takes the dragon over from the running one ──
+  private flight = 0;
+  get current(): number { return this.flight; }
+  get pose(): Pose { return this.dragon.at; }
+  /** The nest has the dragon. */
+  get busy(): boolean { return this.feature; }
+  holds(ticket: number): boolean { return this.flight === ticket; }
+  take(): number {
+    this.dragon.stopBreath();
+    this.dragon.play('fly', 0.25);
+    return ++this.flight;
+  }
+  steer(pose: Pose): void { this.dragon.fly(pose); }
+
+  /** Fire on the wing. */
+  blow(target: () => Vector3, ms: number, size: number): void { this.dragon.breathe(target, ms, 1, { size, spread: 0.16 }); }
 
   /** Out of sight (deep in the lair). */
   set hidden(v: boolean) { this.dragon.group.visible = !v; }
@@ -69,15 +82,16 @@ export class DragonDirector {
     const { dragon } = this;
     const path = scene3d.flights[name] as Pose[];
     const home = name === 'return' || name === 'rise';
-    const start = name === 'hide' || name === 'dive' ? [dragon.perch] : [];
+    const start = name === 'hide' || name === 'dive' ? [dragon.at] : [];
     const keys = [...start, ...path, ...(home ? [dragon.perch] : [])];
-    dragon.play('fly', 0.25);
+    const ticket = this.take();
     let landing = false;
     await time.run(ms, (p) => {
+      if (!this.holds(ticket)) return;
       dragon.fly(flightPose(keys, name === 'burst' ? p ** 1.25 : easeInOut(p)));
       if (home && !landing && p > 0.72) { landing = true; dragon.play('idle', 0.6); }
     });
-    if (home) dragon.fly(null);
+    if (home && this.holds(ticket)) dragon.fly(null);
   }
 
   /** Fire runs over the reels from side to side. */
@@ -108,7 +122,7 @@ export class DragonDirector {
     const ms = (dt * 1000) / 60;
     this.time += ms / 1000;
     this.dragon.update(dt);
-    if (this.spinning || this.feature || this.dragon.breathing) return;
+    if (this.spinning || this.feature || this.dragon.breathing || this.dragon.flying) return;
     this.gazeIn -= ms;
     if (this.gazeIn <= 0) {
       this.gazeIn = between(scene3d.idle.gazeEveryMs);

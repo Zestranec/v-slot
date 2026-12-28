@@ -7,7 +7,7 @@ const GRAVITY = 0.42;
 
 interface Coin { alive: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; rx: number; ry: number; sx: number; sy: number; s: number }
 
-/** Win coins: real 3D coins, one instanced draw call. Fountain from the win box, rain from the top (game px, y down). */
+/** Win coins: real 3D coins, one instanced draw call. Fountain from the win box, rain from the top (game px, y down), always behind the words. */
 export class Coins {
   readonly mesh: InstancedMesh;
   private pool: Coin[];
@@ -29,18 +29,18 @@ export class Coins {
     const c = this.pool[this.next];
     this.next = (this.next + 1) % this.pool.length;
     const r = () => Math.random() - 0.5;
-    Object.assign(c, { alive: true, x, y, z: 0, vx, vy, vz, rx: r() * 6, ry: r() * 6, sx: r() * 0.5, sy: r() * 0.4, s: 0.7 + Math.random() * 0.7 });
+    Object.assign(c, { alive: true, x, y, z: -14, vx, vy, vz, rx: r() * 6, ry: r() * 6, sx: r() * 0.5, sy: r() * 0.4, s: 0.7 + Math.random() * 0.7 });
     this.busy = this.mesh.visible = true;
   }
 
   fountain(x: number, y: number, count: number, power: number): void {
     for (let i = 0; i < count; i++) {
-      this.spawn(x + (Math.random() - 0.5) * 120, y, (Math.random() - 0.5) * 11 * power, -(9 + Math.random() * 9) * power, (Math.random() - 0.35) * 9);
+      this.spawn(x + (Math.random() - 0.5) * 120, y, (Math.random() - 0.5) * 11 * power, -(9 + Math.random() * 9) * power, -Math.random() * 6);
     }
   }
 
   rain(count: number): void {
-    for (let i = 0; i < count; i++) this.spawn(Math.random() * W, -30, (Math.random() - 0.5) * 1.5, 2 + Math.random() * 4, (Math.random() - 0.3) * 4);
+    for (let i = 0; i < count; i++) this.spawn(Math.random() * W, -30, (Math.random() - 0.5) * 1.5, 2 + Math.random() * 4, -Math.random() * 3);
   }
 
   clear(): void {

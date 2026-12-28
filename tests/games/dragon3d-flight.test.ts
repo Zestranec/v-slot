@@ -1,16 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import raw from '../../src/games/dragon3d/config.json';
-import { flightPose, type Pose } from '../../src/games/dragon3d/creature/flight';
+import { flightPose, orbitPose, type Pose } from '../../src/games/dragon3d/creature/flight';
 import { Timeline } from '../../src/games/dragon3d/gl/Timeline';
 
 describe('Dragon 3D flights', () => {
   it.each(Object.entries(raw.scene3d.flights))('%s: complete poses, starts and ends on its keys', (_name, path) => {
     for (const key of path) expect(key).toHaveLength(6);
     const keys = [...path, [1, 2, 3, 4, 5, 6]] as Pose[];
-    flightPose(keys, 0).forEach((v, i) => expect(v).toBeCloseTo(keys[0][i]));
-    flightPose(keys, 1).forEach((v, i) => expect(v).toBeCloseTo(keys[keys.length - 1][i]));
-    flightPose(keys, 1 / (keys.length - 1)).forEach((v, i) => expect(v).toBeCloseTo(keys[1][i]));
+    flightPose(keys, 0).forEach((v, i) => expect(v).toBeCloseTo(keys[0][i]!));
+    flightPose(keys, 1).forEach((v, i) => expect(v).toBeCloseTo(keys[keys.length - 1][i]!));
+    flightPose(keys, 1 / (keys.length - 1)).forEach((v, i) => expect(v).toBeCloseTo(keys[1][i]!));
     for (let p = 0; p <= 1; p += 0.05) expect(flightPose(keys, p)[3]).toBeGreaterThan(0); // never turned inside out
+  });
+});
+
+describe('Dragon 3D victory circle', () => {
+  const o = raw.scene3d.victory;
+
+  it('runs behind the words up high and in front of them down low', () => {
+    const [, farY, farZ] = orbitPose(o, 0);
+    const [, nearY, nearZ] = orbitPose(o, 0.5);
+    expect(farZ).toBeLessThan(0);
+    expect(nearZ).toBeGreaterThan(0);
+    expect(farY).toBeLessThan(nearY); // y points down
+  });
+
+  it('looks where it flies', () => {
+    for (let turn = 0; turn < 1; turn += 0.1) {
+      const [x, , z, , yaw] = orbitPose(o, turn);
+      const [x2, , z2] = orbitPose(o, turn + 0.001);
+      const way = Math.hypot(x2 - x, z2 - z);
+      expect(Math.sin(yaw)).toBeCloseTo((x2 - x) / way, 1);
+      expect(Math.cos(yaw)).toBeCloseTo((z2 - z) / way, 1);
+    }
+  });
+
+  it('is above the screen before and after the circles', () => {
+    for (let turn = 0; turn < 1; turn += 0.1) expect(orbitPose(o, turn, 1)[1]).toBeLessThan(-100);
   });
 });
 
