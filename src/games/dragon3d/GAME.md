@@ -22,7 +22,7 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 | `HatchShow.ts` | The triggering eggs hatch and show their free spins (`creature/Hatchling`, `creature/eggShell`) |
 | `NestShow.ts` | The dragon's flights into the nest and back (`creature/flight.ts` paths, `reels/Shatter` debris, `reels/Portal` burning hole, `gl/Timeline` game clock) |
 | `math/`, `strips.json`, `tools/build-reels.mjs`, `tools/simulate.ts` | Math (pure) |
-| `tools/prepare-model.mjs` | `npm run dragon3d:model`: `art/dragon-model.glb` → `public/games/dragon3d/dragon.glb` (repaint, glow map, meshopt, WebP) |
+| `tools/prepare-model.mjs` | `npm run dragon3d:model`: `art/dragon-model.glb` → `public/games/dragon3d/dragon.glb` (four legs, no nose horn, repaint, glow map, meshopt, WebP) |
 | `tools/art/` | `npm run dragon3d:art`: `art/source.png` of `dragon` → `public/games/dragon3d/art/`: `scene.jpg` + `depth.png` (`scene.py`; hidden parts filled by `fill.py`), `frame.webp` + `spin.webp` (`cutouts.py`) |
 | `tools/art/atlas.py` | Part of `npm run dragon3d:art`: the painted sheets `art/atlas/{symbols,letters,controls}.png` (transparent, one sprite per grid cell) → `symbols/<id>.webp`, `symbols/_cell.jpg`, `ui/*.webp` (button bases, icons, coin, dialog buttons). Repaint a sprite: replace it in its sheet, same cell, run the script; a new egg shape needs new `EGG` / `ART` numbers in `creature/eggShell.ts` |
 
@@ -32,6 +32,8 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 
 ## The dragon
 Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer and `public/games/dragon3d/CREDITS.txt` must stay.** Clips `idle`, `roar`, `fly` (`fly` = every scripted flight). Each frame the clip poses the body, then `aimChain` bends neck and head to the look target and the jaw opens; fire starts at the mouth. The body stands behind the frame, but head and neck are depth-tested `dragon.headLift` px closer to the player (`creature/headLift.ts`), so the muzzle always hangs over the reels, winners and the flames of sticky wilds (`reels.flameLift`), never inside them; flights switch it off.
+
+**Four legs.** The original is a wyvern that walks on its wings. `tools/model/` rebuilds it on every `npm run dragon3d:model`: `four-legs.mjs` keeps the arm as a front leg (own clips in idle / roar, tucked in flight: `TUCK`) and gives a copy of it with the membrane to the wings, on a copy of the shoulder bones (`fly.*`) higher on the back (`WING_AT`); `wing-pose.mjs` folds the wings in idle (`FOLDED`), opens them in the roar and keeps the authored beat in `fly`; `nose.mjs` cuts the horn off the nose. An optional argument of the script = another output file, for trying things out.
 
 | Event | Dragon |
 |---|---|

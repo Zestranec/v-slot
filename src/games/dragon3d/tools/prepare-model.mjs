@@ -1,6 +1,7 @@
 /**
  * art/dragon-model.glb (Sketchfab "Red Dragon" by absol, CC BY 4.0) →
- * public/games/dragon3d/dragon.glb (≈1 MB): `npm run dragon3d:model`.
+ * public/games/dragon3d/dragon.glb (≈2 MB): `npm run dragon3d:model`.
+ *  - front legs apart from the wings, no horn on the nose (model/);
  *  - spec/gloss material → plain PBR (base colour, normal, emissive);
  *  - repaint: teal scales → dark crimson, green tips → molten gold, wing holes → alpha;
  *  - emissive map from the glowing yellow parts (belly, membranes, eyes);
@@ -16,10 +17,13 @@ import { ALL_EXTENSIONS, EXTTextureWebP, KHRMaterialsPBRSpecularGlossiness } fro
 import { dedup, meshopt, prune, resample } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { fourLegs } from './model/four-legs.mjs';
+import { readMesh, writeMesh } from './model/mesh.mjs';
+import { removeNoseHorn } from './model/nose.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(HERE, '../art/dragon-model.glb');
-const OUT = resolve(HERE, '../../../../public/games/dragon3d/dragon.glb');
+const OUT = process.argv[2] ?? resolve(HERE, '../../../../public/games/dragon3d/dragon.glb');
 const CLIPS = ['idle', 'roar', 'fly'];
 /** Wing membrane in the 1024 px atlas: near-black paint there is a hole. */
 const MEMBRANE = { x0: 455, x1: 840, y0: 430, y1: 660 };
@@ -30,6 +34,11 @@ const doc = await io.read(SRC);
 const root = doc.getRoot();
 
 for (const clip of root.listAnimations()) if (!CLIPS.includes(clip.getName())) clip.dispose();
+
+const mesh = readMesh(doc);
+removeNoseHorn(mesh);
+fourLegs(doc, mesh);
+writeMesh(doc, mesh);
 
 const clamp = (v) => Math.max(0, Math.min(255, v));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
