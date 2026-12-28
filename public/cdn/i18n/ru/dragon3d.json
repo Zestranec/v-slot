@@ -12,6 +12,8 @@
   "symbol.J": "Валет",
   "breath.title": "ДЫХАНИЕ ДРАКОНА!",
   "breath.great": "ВЕЛИКОЕ ДЫХАНИЕ!",
+  "nest.heat": "ГНЕЗДО {n}/{full}",
+  "nest.full": "ГНЕЗДО ПЫЛАЕТ!",
   "feature.title": "ГНЕЗДО ДРАКОНА",
   "feature.respins": "ФРИСПИНЫ",
   "feature.collected": "ГНЕЗДО {amount}",

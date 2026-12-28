@@ -59,8 +59,9 @@ export class NestMeter {
   pop(): void { this.bounce = 0; }
   hide(): void { this.plate.visible = false; }
 
-  fly(from: Vector3, ms: number): Promise<void> {
-    const to = new Vector3(this.count.position.x, -M.y, 40);
+  /** `x`: where it lands on the plate (default: the spin counter). */
+  fly(from: Vector3, ms: number, x = this.count.position.x): Promise<void> {
+    const to = new Vector3(x, -M.y, 40);
     return new Promise((done) => { this.comets.push({ from, to, age: 0, ms, side: Math.random() < 0.5 ? -1 : 1, done }); });
   }
 

@@ -18,6 +18,7 @@ import { ReelFrame } from './reels/ReelFrame';
 import { Reels3D } from './reels/Reels3D';
 import { Controls } from './ui/Controls';
 import { Celebration3D, LineInfo3D } from './ui/Overlays';
+import { HeatBar } from './ui/HeatBar';
 import { NestMeter } from './ui/NestMeter';
 import { WinBox3D } from './ui/WinBox3D';
 import { BuyDialog } from './ui/BuyDialog';
@@ -26,6 +27,7 @@ import { NestPlayer } from './NestPlayer';
 import { HatchShow } from './HatchShow';
 import { BreathShow } from './BreathShow';
 import { NestShow } from './NestShow';
+import { NestWarmth } from './NestWarmth';
 
 /**
  * Composition root of the three.js game: the engine's renderer-free core
@@ -47,6 +49,8 @@ export class DragonGame {
   private lineInfo = new LineInfo3D();
   private celebration = new Celebration3D();
   private meter = new NestMeter();
+  private heatBar = new HeatBar();
+  private warmth = new NestWarmth(this.math.heat, this.heatBar, this.meter);
   private frame = new ReelFrame();
   private field = new Group();
   private text: FieldText;
@@ -121,7 +125,11 @@ export class DragonGame {
       playTumbles: () => Promise.resolve(),
       playFreeSpins: () => Promise.resolve(),
     });
-    return pipeline.insertAfter('resolveTurboMode', {
+    pipeline.insertAfter('resolveTurboMode', {
+      name: 'warmNest',
+      execute: (ctx) => { if (ctx.result) this.warmth.collect(ctx.result); },
+    });
+    return pipeline.insertAfter('warmNest', {
       name: 'dragonBreath',
       execute: async (ctx) => {
         if (ctx.result?.transform) await this.breath.play(ctx.result.transform, ctx.turbo || ctx.quick);
@@ -145,7 +153,7 @@ export class DragonGame {
       ...light(0xffe2c0, 2.2, 60, 40, 900), // key: warm, from the player's left shoulder
       ...light(0x7f9dff, 1.5, 560, -500, -350), // rim: the moon behind the dragon
       ...light(0xff5a18, 1.5, 270, 1500, 200), // bounce: lava below
-      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
+      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.heatBar.group, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
     );
     hud.add(new AmbientLight(0xffffff, 0.5), ...light(0xfff0d8, 2.4, 100, 200, 900), this.controls.group);
     dim.add(this.winBox.shade);
@@ -157,7 +165,7 @@ export class DragonGame {
 
   start(): void {
     const { controls, winBox } = this;
-    const parts = [this.reels, controls, winBox, this.text, this.frame, this.meter, this.celebration];
+    const parts = [this.reels, controls, winBox, this.text, this.frame, this.heatBar, this.meter, this.celebration];
     this.victory.warmUp();
     this.stage.start((dt) => {
       this.fire.update(dt);
@@ -179,6 +187,7 @@ export class DragonGame {
       state: () => ({ balance: this.wallet.balance, totalBet: this.wallet.totalBet, spinning: this.loop.active }),
     });
     controls.hud.updateBalanceDisplay(this.wallet.balance, this.wallet.totalBet);
+    this.warmth.show(this.wallet.totalBet);
     this.reels.snapTo(this.math.initialGrid());
     winBox.setStatus(t('status.idle'));
     controls.spinButton.enabled = true;
@@ -188,6 +197,7 @@ export class DragonGame {
   private changeBet(delta: -1 | 1, wrap: boolean): void {
     if (this.loop.active || !this.wallet.changeBet(delta, wrap)) return;
     this.controls.hud.updateBalanceDisplay(this.wallet.balance, this.wallet.totalBet);
+    this.warmth.show(this.wallet.totalBet);
     this.updateBetControls(true);
   }
 

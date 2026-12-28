@@ -39,6 +39,7 @@
       "target": { "x": 560, "y": 120, "z": 330 }
     },
     "nestMeter": { "x": 24, "y": 217, "w": 492, "h": 31, "z": 50, "spinsW": 172, "totalW": 186 },
+    "heatBar": { "labelW": 150, "iconW": 35, "iconH": 26, "off": 0.22, "fillFrames": 150, "flyMs": 620, "glow": 0.34, "beat": 7 },
     "portal": { "depth": 700 },
     "shatter": { "splinters": 90, "spread": 13, "lift": 6, "forward": 21, "spin": 0.16, "gravity": 0.5 },
     "show": { "hideMs": 850, "burstMs": 1500, "burstHit": 0.3, "returnMs": 2600, "enterMs": 1100, "diveMs": 1700, "diveHit": 0.58, "riseMs": 1200, "countMs": 1200, "minFast": 0.6 },
@@ -107,7 +108,7 @@
     "autoplayPause": 250
   },
   "rtp": 0.96,
-  "buyFeature": { "cost": 43 },
+  "buyFeature": { "cost": 36 },
   "wild": "wild",
   "symbols": [
     { "id": "wild", "name": "Wild", "weight": 0 },
@@ -161,7 +162,7 @@
     [3, 2, 3, 2]
   ],
   "maxWin": 5000,
-  "wildMultipliers": { "1": 78, "2": 14, "3": 5.5, "10": 2.5 },
+  "wildMultipliers": { "1": 80, "2": 14, "3": 5, "5": 1 },
   "respin": {
     "scatter": "egg",
     "hatch": { "min": 1, "max": 5 },
@@ -169,6 +170,7 @@
     "sticky": "wild",
     "trigger": 3,
     "startWilds": 1,
+    "heat": { "full": 80, "start": 40, "stages": { "0": 1, "32": 2, "64": 3, "80": 4 } },
     "minWin": 15,
     "composition": [
       { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
@@ -177,17 +179,17 @@
       { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 }
     ]
   },
-  "breath": { "chance": 0.032, "minWin": 1, "great": 8, "wilds": { "2": 76, "3": 20, "8": 4 } },
+  "breath": { "chance": 0.018, "minWin": 8, "great": 8, "wilds": { "4": 50, "5": 30, "6": 15, "8": 5 } },
   "reelStacks": { "chest": 4, "gold": 3 },
   "reelComposition": [
-    { "egg": 2, "chest": 1, "gold": 2, "A": 4, "K": 31, "Q": 5, "J": 37 },
-    { "egg": 3, "chest": 1, "gold": 2, "A": 31, "K": 5, "Q": 37, "J": 4 },
-    { "egg": 3, "chest": 1, "gold": 2, "A": 18, "K": 18, "Q": 21, "J": 21 },
-    { "egg": 2, "chest": 1, "gold": 2, "A": 18, "K": 18, "Q": 21, "J": 21 }
+    { "egg": 2, "chest": 1, "gold": 2, "A": 2, "K": 34, "Q": 3, "J": 38 },
+    { "egg": 2, "chest": 1, "gold": 2, "A": 34, "K": 2, "Q": 38, "J": 3 },
+    { "egg": 2, "chest": 1, "gold": 2, "A": 18, "K": 18, "Q": 21, "J": 21 },
+    { "egg": 1, "chest": 1, "gold": 2, "A": 18, "K": 18, "Q": 21, "J": 21 }
   ],
   "show": {
-    "breath": { "chance": 0.1 },
-    "rtp": 3.28,
+    "breath": { "chance": 0.04 },
+    "rtp": 2.98,
     "reelComposition": [
       { "egg": 4, "chest": 1, "gold": 2, "A": 4, "K": 31, "Q": 5, "J": 37 },
       { "egg": 4, "chest": 1, "gold": 2, "A": 31, "K": 5, "Q": 37, "J": 4 },
@@ -202,6 +204,6 @@
         { "wild": 2, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 }
       ]
     },
-    "buyFeature": { "cost": 43 }
+    "buyFeature": { "cost": 36 }
   }
 }

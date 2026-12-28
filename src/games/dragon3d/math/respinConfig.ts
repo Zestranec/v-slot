@@ -1,3 +1,5 @@
+import type { HeatConfig } from './nestHeat';
+
 /** Shape of config.json → "respin" (Dragon's Nest feature).  */
 export interface RespinConfig {
   /** The egg: starts the nest from the base reels, adds spins on the nest reels. */
@@ -10,8 +12,10 @@ export interface RespinConfig {
   sticky: string;
   /** Scatters needed anywhere on screen. */
   trigger: number;
-  /** Wilds the dragon burns into the nest before the first free spin. */
+  /** Wilds the dragon burns into a bought nest before the first free spin (else: `heat.stages`). */
   startWilds: number;
+  /** Eggs warm the nest up from spin to spin. */
+  heat: HeatConfig;
   /** A nest never pays less than this, × total bet. */
   minWin: number;
   /** Symbol counts per nest reel (input of tools/build-reels.mjs). */

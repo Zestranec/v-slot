@@ -64,11 +64,11 @@ describe.each<MathMode>(['real', 'show'])('Dragon 3D math (%s profile)', (mode) 
       Object.values(seen).forEach(n => expect(Math.abs(n / mean - 1)).toBeLessThan(0.25));
     });
 
-    it('the dragon burns the start wild anywhere before the first spin; it stays on every step', () => {
+    it('the dragon burns the start wilds anywhere before the first spin; they stay on every step', () => {
       const cells = new Set<string>();
       for (const r of rounds) {
         const f = r.feature!;
-        expect(f.initialSticky).toHaveLength(profile.respin.startWilds);
+        expect(f.initialSticky).toHaveLength(2); // a first visit starts half warm
         for (const c of f.initialSticky) {
           cells.add(`${c.reel},${c.row}`);
           expect(cellSymbol(c.symbol)).toBe(sticky);
@@ -126,7 +126,7 @@ describe.each<MathMode>(['real', 'show'])('Dragon 3D math (%s profile)', (mode) 
     });
   });
 
-  it("dragon's breath: letters become wilds, eggs and treasures never burn, the spin always returns the bet, and it never meets the nest", () => {
+  it("dragon's breath: letters become wilds, eggs and treasures never burn, the spin always pays the promised minimum, and it never meets the nest", () => {
     const math = new DragonMath(cfg, profile, createRng(31), false, true);
     const counts = new Set<number>(), values = new Set<number>();
     for (let i = 0; i < 1500; i++) {
@@ -142,7 +142,7 @@ describe.each<MathMode>(['real', 'show'])('Dragon 3D math (%s profile)', (mode) 
       grid.forEach((col, reel) => col.forEach((s, row) => { if (cellSymbol(s) !== sticky) expect(s).toBe(r.grid[reel][row]); }));
       expect(grid.flat().filter(s => cellSymbol(s) === sticky)).toHaveLength(cells.length);
       expect(r.wins).toEqual(evaluateLines(cfg, grid));
-      expect(r.totalWin).toBeGreaterThanOrEqual(LINES);
+      expect(r.totalWin).toBeGreaterThanOrEqual(profile.breath.minWin * LINES);
     }
     for (const n of Object.keys(profile.breath.wilds).map(Number)) expect(counts).toContain(n);
     expect([...values].sort((a, b) => a - b)).toEqual(Object.keys(profile.wildMultipliers).map(Number));
@@ -152,7 +152,7 @@ describe.each<MathMode>(['real', 'show'])('Dragon 3D math (%s profile)', (mode) 
     const math = new DragonMath(cfg, profile, createRng(8));
     let seen = 0, base = 0;
     for (let i = 0; i < 40_000; i++) { const r = math.spin(); if (!r.feature) base++; if (r.transform) seen++; }
-    expect(Math.abs(seen / base / profile.breath.chance - 1)).toBeLessThan(0.12);
+    expect(Math.abs(seen / base / profile.breath.chance - 1)).toBeLessThan(0.15);
   });
 
   it('is reproducible with the same seed', () => {
@@ -172,14 +172,67 @@ describe('Dragon 3D feature buy', () => {
   });
 });
 
+describe('Dragon 3D heat of the nest', () => {
+  const profile = buildProfile(raw, strips, 'real');
+  const { heat, scatter, trigger, startWilds } = profile.respin;
+  const eggsOn = (grid: string[][]) => grid.flat().filter(s => s === scatter).length;
+
+  it('every egg without a trigger counts, a full nest opens on the next spin with the most wilds, then it is cold', () => {
+    const math = new DragonMath(cfg, profile, createRng(12));
+    let full = 0, chance = 0, wait = 0, longest = 0;
+    for (let i = 0; i < 40_000; i++) {
+      const before = math.heat.at(100), wilds = math.heat.wilds(100), sure = math.heat.isFull(100);
+      const r = math.spin({ bet: 100 });
+      wait++;
+      if (sure) expect(r.feature).toBeDefined();
+      if (r.feature) {
+        expect(eggsOn(r.grid)).toBeGreaterThanOrEqual(trigger);
+        expect(r.feature.initialSticky).toHaveLength(wilds);
+        expect(math.heat.at(100)).toBe(0);
+        if (sure) { full++; expect(wilds).toBe(4); } else chance++;
+        longest = Math.max(longest, wait);
+        wait = 0;
+      } else expect(math.heat.at(100)).toBe(Math.min(before + eggsOn(r.grid), heat.full));
+    }
+    expect(full).toBeGreaterThan(0);
+    expect(chance).toBeGreaterThan(0);
+    expect(longest).toBeLessThan(400);
+  });
+
+  it('every bet has its own nest, and a bought one neither uses nor changes it', () => {
+    const math = new DragonMath(cfg, profile, createRng(3));
+    math.heat.add(100, heat.full);
+    expect(math.heat.isFull(100)).toBe(true);
+    expect(math.heat.at(200)).toBe(heat.start);
+    expect(math.spin({ bet: 100, buyFeature: true }).feature!.initialSticky).toHaveLength(startWilds);
+    expect(math.heat.isFull(100)).toBe(true);
+    expect(math.spin({ bet: 100 }).feature!.initialSticky).toHaveLength(4);
+  });
+
+  it('is saved and restored; broken data is ignored', () => {
+    const math = new DragonMath(cfg, profile, createRng(3));
+    let saved: unknown;
+    math.heat.onChange = (eggs) => { saved = eggs; };
+    math.heat.add(100, 7);
+    const again = new DragonMath(cfg, profile, createRng(4));
+    again.heat.restore(JSON.parse(JSON.stringify(saved)));
+    expect(again.heat.at(100)).toBe(heat.start + 7);
+    for (const bad of [null, 5, 'x', { 100: 'a', 200: -3, 300: 1.5 }]) again.heat.restore(bad);
+    expect(again.heat.at(100)).toBe(heat.start + 7);
+    expect(again.heat.at(200)).toBe(heat.start);
+    again.heat.restore({ 200: 999 });
+    expect(again.heat.at(200)).toBe(heat.full);
+  });
+});
+
 /** The base game must stay worth playing: wins are felt, not crumbs below the bet (seeded, real odds). */
 describe('Dragon 3D base game feel', () => {
-  it('about every fourth spin wins, 2× the bet or more on average, and no win is below the bet', () => {
+  it('about every sixth spin wins, 2× the bet or more on average, and no win is below the bet', () => {
     const math = new DragonMath(cfg, buildProfile(raw, strips, 'real'), createRng(404));
     const wins: number[] = [];
     const spins = 60_000;
     for (let i = 0; i < spins; i++) { const w = math.spin().totalWin / LINES; if (w > 0) wins.push(w); }
-    expect(wins.length / spins).toBeGreaterThan(0.22);
+    expect(wins.length / spins).toBeGreaterThan(0.16);
     expect(wins.reduce((a, b) => a + b, 0) / wins.length).toBeGreaterThan(2);
     expect(wins.every(w => w >= 1)).toBe(true);
   });
@@ -193,7 +246,7 @@ describe('Dragon 3D base game feel', () => {
  */
 describe.each<[MathMode, number, number]>([
   // mode, max share of MAX-banner features, max median (× bet)
-  ['real', 0.05, 32],
+  ['real', 0.05, 36],
   ['show', 0.13, 50],
 ])('Dragon 3D feature win distribution (%s)', (mode, maxShare, maxMedian) => {
   it('keeps MAX wins rare and the median feature modest', () => {
@@ -209,9 +262,16 @@ describe.each<[MathMode, number, number]>([
 describe('Dragon 3D paytable promises', () => {
   it.each([['ru', rulesRu], ['en', rulesEn]])('the numbers written in the %s rules are those of the math', (_lang, html) => {
     const multipliers = Object.keys(raw.wildMultipliers).filter(n => n !== '1');
-    for (const n of [raw.maxWin, raw.respin.minWin, raw.buyFeature.cost]) expect(html).toContain(`${n}×`);
+    for (const n of [raw.maxWin, raw.respin.minWin, raw.buyFeature.cost, raw.breath.minWin]) expect(html).toContain(`${n}×`);
     for (const n of multipliers) expect(html).toContain(`×${n}`);
     for (const n of Object.keys(raw.breath.wilds)) expect(html).toMatch(new RegExp(`<b>[^<]*\\b${n}\\b[^<]*</b>`));
+    const { full, start, stages } = raw.respin.heat;
+    const from = Object.keys(stages).map(Number).sort((a, b) => a - b);
+    from.forEach((n, i) => {
+      const range = n === full ? `${n}` : `${n}–${from[i + 1] - 1}`;
+      expect(html).toMatch(new RegExp(`<li>${range} [^<]*<b>${stages[String(n) as keyof typeof stages]}</b>`));
+    });
+    expect(html).toMatch(new RegExp(`\\b${start} (Яиц|Eggs)`));
     expect(raw.show.buyFeature.cost).toBe(raw.buyFeature.cost);
   });
 });

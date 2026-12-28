@@ -88,7 +88,7 @@ export function buildSpinPipeline(deps: PipelineDeps): SpinPipeline {
   pipeline.add('server', {
     name: 'generateResult',
     execute: (ctx) => {
-      ctx.result = slotMath.spin(ctx.buy ? { buyFeature: true } : undefined);
+      ctx.result = slotMath.spin({ buyFeature: ctx.buy, bet: ctx.totalBet });
     },
   });
 

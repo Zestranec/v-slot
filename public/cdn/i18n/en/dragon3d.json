@@ -12,6 +12,8 @@
   "symbol.J": "Jack",
   "breath.title": "DRAGON'S BREATH!",
   "breath.great": "GREAT BREATH!",
+  "nest.heat": "NEST {n}/{full}",
+  "nest.full": "NEST ON FIRE!",
   "feature.title": "DRAGON'S NEST",
   "feature.respins": "FREE SPINS",
   "feature.collected": "NEST {amount}",

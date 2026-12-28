@@ -3,6 +3,7 @@ import {
   type FeatureRound, type FeatureStep, type MathModel, type SlotConfig, type SpinOptions, type SpinResult, type StickyCell,
 } from '@/engine/math';
 import { drawBreath } from './dragonBreath';
+import { NestHeat } from './nestHeat';
 import type { MathProfile } from './respinConfig';
 import { hotWild } from './wilds';
 
@@ -17,7 +18,10 @@ type Rng = () => number;
  * (dragonBreath.ts). 3+ eggs anywhere start the nest: every egg hatches
  * hatch.min…max free spins, drawn evenly; the eggs do not stay.
  *
- * Nest: treasures only. The dragon burns `startWilds` wilds into it first;
+ * Eggs of the other base spins warm the nest up (nestHeat.ts): more start
+ * wilds, and a full nest opens on the next spin.
+ *
+ * Nest: treasures only. The dragon burns the start wilds into it first;
  * every wild that lands sticks too. A wild may carry a multiplier (drawn once,
  * when it lights up); in a line win all of them are multiplied together. Eggs
  * hatch more spins. The round ends when the spins run out, every cell holds a
@@ -25,25 +29,37 @@ type Rng = () => number;
  * The whole round is decided here, the game only replays it.
  */
 export class DragonMath implements MathModel {
+  readonly heat: NestHeat;
   private base: ReelStripMath;
 
   constructor(private cfg: SlotConfig, private p: MathProfile,
               private rng: Rng = random, private forceFeature = false, private forceBreath = false) {
     this.base = new ReelStripMath(cfg, p.reels, rng);
+    this.heat = new NestHeat(p.respin.heat);
   }
 
-  /** `buyFeature`: bought feature — base spins are redrawn until they trigger the nest (3+ eggs). */
+  /**
+   * `buyFeature`: base spins are redrawn until they trigger the nest (3+ eggs), and so is the spin after the nest got full.
+   * A bought nest neither uses nor changes the heat.
+   */
   spin(opts?: SpinOptions): SpinResult {
     const { trigger: need } = this.p.respin;
-    const force = this.forceFeature || !!opts?.buyFeature;
+    const bet = opts?.bet ?? 0;
+    const buy = !!opts?.buyFeature;
+    const force = this.forceFeature || buy || this.heat.isFull(bet);
     let result = this.base.spin();
     for (let i = 0; force && this.scatters(result.grid).length < need && i < 1_000_000; i++) {
       result = this.base.spin();
     }
     const trigger = this.scatters(result.grid);
     if (trigger.length >= need) {
-      result.feature = this.playNest(trigger, this.times(this.p.maxWin) - result.totalWin);
-    } else if (this.forceBreath || this.rng() < this.p.breath.chance) {
+      const wilds = buy ? this.p.respin.startWilds : this.heat.wilds(bet);
+      result.feature = this.playNest(trigger, wilds, this.times(this.p.maxWin) - result.totalWin);
+      if (!buy) this.heat.cool(bet);
+      return result;
+    }
+    this.heat.add(bet, trigger.length);
+    if (this.forceBreath || this.rng() < this.p.breath.chance) {
       const { grid } = result;
       const transform = drawBreath(this.cfg, this.p, grid, this.rng);
       const burnt = toSpinResult(this.cfg, transform.grid);
@@ -82,29 +98,29 @@ export class DragonMath implements MathModel {
     return { reel, row, symbol: hotWild(this.p.respin.sticky, this.p.wildMultipliers, this.rng), value: 0 };
   }
 
-  private playNest(trigger: [number, number][], cap: number): FeatureRound {
+  private playNest(trigger: [number, number][], wilds: number, cap: number): FeatureRound {
     const triggerSpins = trigger.map(() => this.hatch());
     const floor = this.times(this.p.respin.minWin);
     for (;;) {
-      const round = this.drawRound(trigger, triggerSpins, cap);
+      const round = this.drawRound(trigger, triggerSpins, wilds, cap);
       if (round.totalWin >= floor) return round;
     }
   }
 
-  private startWilds(): StickyCell[] {
+  private startWilds(count: number): StickyCell[] {
     const { cols, rows } = this.cfg.grid;
     const free = Array.from({ length: cols * rows }, (_, i): [number, number] => [Math.floor(i / rows), i % rows]);
-    return Array.from({ length: this.p.respin.startWilds }, () => {
+    return Array.from({ length: count }, () => {
       const [cell] = free.splice(Math.floor(this.rng() * free.length), 1);
       return this.stick(...cell);
     });
   }
 
-  private drawRound(trigger: [number, number][], triggerSpins: number[], cap: number): FeatureRound {
+  private drawRound(trigger: [number, number][], triggerSpins: number[], wilds: number, cap: number): FeatureRound {
     const { cols, rows } = this.cfg.grid;
     const wild = this.p.respin.sticky;
     const initialRespins = triggerSpins.reduce((a, b) => a + b, 0);
-    const initialSticky = this.startWilds();
+    const initialSticky = this.startWilds(wilds);
     const sticky = new Map(initialSticky.map(c => [`${c.reel},${c.row}`, c]));
 
     const steps: FeatureStep[] = [];

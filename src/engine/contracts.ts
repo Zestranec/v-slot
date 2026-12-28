@@ -25,6 +25,8 @@ export interface SymbolRenderer {
 export interface SpinOptions {
   /** Bought feature: the result must trigger the game's feature (config.buyFeature). */
   buyFeature?: boolean;
+  /** Total bet of the spin (minor units), for math that keeps a state per bet. */
+  bet?: number;
 }
 
 export interface MathModel {
