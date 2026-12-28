@@ -171,8 +171,8 @@ describe('Dragon 3D base game feel', () => {
  */
 describe.each<[MathMode, number, number]>([
   // mode, max share of MAX-banner features, max median (× bet)
-  ['real', 0.13, 32],
-  ['show', 0.30, 50],
+  ['real', 0.05, 32],
+  ['show', 0.13, 50],
 ])('Dragon 3D feature win distribution (%s)', (mode, maxShare, maxMedian) => {
   it('keeps MAX wins rare and the median feature modest', () => {
     const math = new DragonMath(cfg, buildProfile(raw, strips, mode), createRng(2024), true);

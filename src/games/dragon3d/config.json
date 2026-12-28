@@ -7,7 +7,7 @@
   "currency": { "code": "PLN", "decimals": 2 },
   "homeButton": { "x": 32.3, "y": 32.3, "r": 22 },
   "soundButton": { "x": 453.8, "y": 32.3, "r": 22 },
-  "celebration": { "big": 10, "huge": 25, "epic": 50, "max": 100 },
+  "celebration": { "big": 10, "huge": 25, "epic": 50, "max": 175 },
   "lineInfo": { "y": 702 },
   "winBox": { "shade": 0.4 },
   "anticipation": {

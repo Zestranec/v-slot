@@ -64,7 +64,7 @@ The engine loading screen (`index.html` + `engine/ui/loadingScreen.ts`) shows th
 | Wilds / eggs per nest reel | 2 / 1 in 200 | 4 / 1 in 211 |
 | Sticky wilds / hatched eggs / free spins per feature | ≈2.4 / ≈1.2 / ≈12.6 | ≈4.2 / ≈1.0 / ≈12.5 |
 | Feature win (× bet): median / mean | 28 / 44.9 | 47 / 74.7 |
-| Features with a MAX banner (≥100× bet) | ≈9% | ≈23% |
+| Features with a MAX banner (≥175× bet) | ≈3% (1 in 34) | ≈9% |
 | Feature RTP | ≈35.6% | ≈269% |
 | **Total RTP** (`rtp` / `show.rtp`) | **≈96.3%** | **≈356%** |
 
@@ -102,5 +102,5 @@ The egg grows a little and a glint runs across it as it lands (no turn); a new s
 `config.json → anticipation` (engine feature, see CLAUDE.md). Fires on 2 eggs already landed, or on letters one short of a HUGE+ win, from reel 3; `extraMs` / `speedBoost` / `veil` apply, the column burns (`FlameBorder`) and the dragon breathes on it. ≈6% of real spins (≈13% of those reach the nest), ≈12% in the showcase (≈23%). QA: `npm run dev`, `?game=dragon&force=anticipation`.
 
 ## Tests
-`tests/games/dragon3d.test.ts` (both profiles, seeded): letters + eggs only on base strips, treasures, wilds and eggs only in the nest; every combination can land; 3+ eggs, each worth 1–5 spins with equal frequency, the nest starts empty, no letter in nest steps, sticky wilds stay, every nest egg adds 1–5 spins and wilds none, wilds carry no value and totalWin = Σ line wins, a bought spin always triggers, same seed → same round; dragon's breath (2–5 letters, no eggs, at least the bet back, never with the nest, as often as configured); **base game feel** (hit rate, mean win, share below the bet); **distribution guard**: MAX-banner features < 13% (real) / < 30% (show), median feature < 32× / < 50× bet.
+`tests/games/dragon3d.test.ts` (both profiles, seeded): letters + eggs only on base strips, treasures, wilds and eggs only in the nest; every combination can land; 3+ eggs, each worth 1–5 spins with equal frequency, the nest starts empty, no letter in nest steps, sticky wilds stay, every nest egg adds 1–5 spins and wilds none, wilds carry no value and totalWin = Σ line wins, a bought spin always triggers, same seed → same round; dragon's breath (2–5 letters, no eggs, at least the bet back, never with the nest, as often as configured); **base game feel** (hit rate, mean win, share below the bet); **distribution guard**: MAX-banner features < 5% (real) / < 13% (show), median feature < 32× / < 50× bet.
 `tests/games/dragon3d-aim.test.ts`: the neck chain really points the head at its target.
