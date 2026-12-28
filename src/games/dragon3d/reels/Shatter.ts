@@ -13,15 +13,14 @@ const piece = (x: number, y: number, z: number): Piece => ({
   home: new Vector3(x, y, z), pos: new Vector3(x, y, z), vel: new Vector3(), rot: new Euler(), spin: new Vector3(), size: 1, delay: 0,
 });
 
-/** Breaks the reel field: tiles rattle, fly at the player (`explode`) or are dragged into the hole (`implode`), with stone splinters. */
+/** Breaks the reel field: tiles fly at the player (`explode`) or are dragged into the hole (`implode`), with stone splinters. */
 export class Shatter {
   readonly splinters: InstancedMesh;
   private tiles: { tile: Tile; p: Piece }[] = [];
   private stones: Piece[] = [];
-  private mode: 'none' | 'rattle' | 'explode' | 'implode' = 'none';
+  private mode: 'none' | 'explode' | 'implode' = 'none';
   private age = 0;
   private span = 1;
-  private power = 0;
   private o = new Object3D();
 
   constructor() {
@@ -30,16 +29,8 @@ export class Shatter {
     this.splinters.visible = false;
   }
 
-  /** Something is hitting the field from behind: 0..1. */
-  rattle(tiles: Tile[], power: number): void {
-    if (this.mode !== 'rattle') this.take(tiles, 'rattle');
-    this.power = power;
-  }
-
   explode(tiles: Tile[]): void {
-    if (this.mode !== 'rattle') this.take(tiles, 'explode');
-    this.mode = 'explode';
-    this.age = 0;
+    this.take(tiles, 'explode');
     for (const { p } of this.tiles) this.blast(p, 1);
     this.stones = Array.from({ length: S.splinters }, () => {
       const p = piece(CX + rnd(config.reelAreaWidth / 2), CY + rnd(config.reelAreaHeight / 2), rnd(20));
@@ -73,7 +64,7 @@ export class Shatter {
     this.splinters.visible = false;
   }
 
-  private take(tiles: Tile[], mode: 'rattle' | 'explode' | 'implode'): void {
+  private take(tiles: Tile[], mode: 'explode' | 'implode'): void {
     this.reset();
     this.mode = mode;
     this.age = 0;
@@ -96,8 +87,7 @@ export class Shatter {
     if (this.mode === 'none') return;
     this.age += dt;
     for (const { tile, p } of this.tiles) {
-      if (this.mode === 'rattle') this.shake(p);
-      else if (this.mode === 'explode') this.fall(p, dt);
+      if (this.mode === 'explode') this.fall(p, dt);
       else this.drag(p);
       tile.visible = p.size > 0.02 && p.pos.z < scene3d.cameraDistance - 120;
       tile.position.copy(p.pos);
@@ -113,16 +103,6 @@ export class Shatter {
       this.splinters.setMatrixAt(i, this.o.matrix);
     });
     this.splinters.instanceMatrix.needsUpdate = true;
-  }
-
-  private shake(p: Piece): void {
-    const d = Math.hypot(p.home.x - CX, p.home.y - CY) / 200;
-    const k = this.power;
-    p.pos.copy(p.home);
-    p.pos.x += rnd(3) * k;
-    p.pos.y += rnd(3) * k;
-    p.pos.z += Math.exp(-d * d) * S.bulge * k;
-    p.rot.set(((p.home.y - CY) / 200) * -0.35 * k * Math.exp(-d * d * 0.5) + rnd(0.03) * k, ((p.home.x - CX) / 200) * 0.35 * k * Math.exp(-d * d * 0.5) + rnd(0.03) * k, rnd(0.03) * k);
   }
 
   private fall(p: Piece, dt: number): void {

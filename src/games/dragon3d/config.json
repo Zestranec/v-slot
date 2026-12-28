@@ -39,11 +39,11 @@
     },
     "nestMeter": { "x": 24, "y": 217, "w": 492, "h": 31, "z": 50, "spinsW": 172, "totalW": 186 },
     "portal": { "depth": 700 },
-    "shatter": { "splinters": 90, "spread": 13, "lift": 6, "forward": 21, "spin": 0.16, "gravity": 0.5, "bulge": 100 },
-    "show": { "hideMs": 850, "knocks": [420, 420, 300], "burstMs": 1500, "returnMs": 2600, "enterMs": 1100, "diveMs": 1700, "diveHit": 0.58, "riseMs": 1200, "countMs": 1200, "minFast": 0.6 },
+    "shatter": { "splinters": 90, "spread": 13, "lift": 6, "forward": 21, "spin": 0.16, "gravity": 0.5 },
+    "show": { "hideMs": 850, "burstMs": 1500, "burstHit": 0.3, "returnMs": 2600, "enterMs": 1100, "diveMs": 1700, "diveHit": 0.58, "riseMs": 1200, "countMs": 1200, "minFast": 0.6 },
     "hatch": {
-      "lift": 420, "staggerMs": 750, "crackMs": 1300, "jolts": 3, "hatchMs": 1000, "holdMs": 900, "sumMs": 850, "totalMs": 1100, "fast": 0.45,
-      "fieldLight": 0.4, "number": 42, "numberAt": [0, -30], "total": 120,
+      "lift": 420, "staggerMs": 750, "crackMs": 1300, "jolts": 3, "hatchMs": 1000, "holdMs": 900, "leaveMs": 850, "fast": 0.45,
+      "fieldLight": 0.4, "number": 42, "numberAt": [0, -30],
       "baby": { "x": 0, "y": -30, "z": 6, "fromY": -40, "scale": 1.75, "head": 1.7 }
     },
     "victory": {

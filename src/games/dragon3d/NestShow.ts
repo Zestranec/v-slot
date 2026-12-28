@@ -3,7 +3,7 @@ import { formatMoney, t } from '@/engine/headless';
 import { config, scene3d } from './config';
 import type { DragonDirector } from './creature/DragonDirector';
 import type { FireBreath } from './creature/FireBreath';
-import { Timeline, clamp01 } from './gl/Timeline';
+import { Timeline } from './gl/Timeline';
 import type { ReelFrame } from './reels/ReelFrame';
 import type { Reels3D } from './reels/Reels3D';
 import { Shatter } from './reels/Shatter';
@@ -21,8 +21,8 @@ export interface NestShowParts {
 
 /**
  * The way into the Dragon's Nest and back.
- * In: the dragon hides behind the reels, rams them from behind, bursts through
- * the field over the player's head; "YOU WON N FREE SPINS" in the hole while it
+ * In: the dragon hides behind the reels and bursts through the field with one
+ * blow, over the player's head; "YOU WON N FREE SPINS" in the hole while it
  * circles back; the free-spin reels ride in from below.
  * Out: it dives back through the field and drags the symbols along; "TOTAL
  * WIN" in the hole; dawn, the old reels come down, the dragon climbs up.
@@ -39,20 +39,14 @@ export class NestShow {
     const k = this.pace(fast);
     world.setNight(true);
     await director.fly('hide', S.hideMs * k, this.time);
-    for (const [i, ms] of S.knocks.entries()) {
-      const power = (i + 1) / S.knocks.length;
-      await this.time.run(ms * k, (p) => {
-        const hit = Math.sin(clamp01(p * 1.6) * Math.PI) ** 0.6 * power;
-        this.shatter.rattle(reels.field, hit);
-        this.tremble = hit;
-      });
-    }
-    this.shatter.explode(reels.field);
-    this.smash();
     const out = director.fly('burst', S.burstMs * k, this.time).then(() => {
       frame.seal();
       return director.fly('return', S.returnMs * k, this.time);
     });
+    await this.time.run(S.burstMs * S.burstHit * k);
+    this.shatter.explode(reels.field);
+    this.smash();
+    await this.time.run(S.burstMs * (0.62 - S.burstHit) * k);
     await this.time.run(S.burstMs * 0.62 * k);
     const word = t('feature.spins', { n: spins });
     await Promise.all([out, text.show([

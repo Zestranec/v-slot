@@ -4,12 +4,11 @@ import { cellCenter, type DragonDirector } from './creature/DragonDirector';
 import type { FireBreath } from './creature/FireBreath';
 import { Hatchling } from './creature/Hatchling';
 import { towardsPlayer } from './creature/headLift';
-import { Timeline, easeInOut, easeOutBack } from './gl/Timeline';
+import { Timeline, easeOutBack } from './gl/Timeline';
 import { FONT_TITLE, Label } from './gl/Label';
 import type { Reels3D } from './reels/Reels3D';
 
 const H = scene3d.hatch;
-const CENTER = { x: config.reelOffsetX + config.reelAreaWidth / 2, y: config.reelOffsetY! + config.reelAreaHeight / 2 };
 const number = (size: number) => new Label({
   size, font: FONT_TITLE, fill: ['#FFFBE0', '#FFD84A', '#FF8A14'], stroke: '#4A1200', strokeWidth: size * 0.16, shadow: 4, zoom: 1.4,
 }, 70);
@@ -28,11 +27,11 @@ export class HatchShow {
 
   constructor(private p: { reels: Reels3D; director: DragonDirector; fire: FireBreath }) {}
 
-  /** The triggering eggs: hatch, then their numbers add up in the middle. */
+  /** The triggering eggs: hatch and fly off; the sum is shown by NestShow.intro ("YOU WON N"). */
   async play(cells: [number, number][], spins: number[], fast: boolean): Promise<void> {
     const k = fast ? H.fast : 1;
     const eggs = await this.hatchAll(cells, spins, k);
-    await this.sum(eggs, k);
+    await this.leave(eggs, k);
     this.clear(eggs);
   }
 
@@ -42,11 +41,7 @@ export class HatchShow {
     const eggs = await this.hatchAll(found.map(e => [e.reel, e.row]), found.map(e => e.spins), k);
     await Promise.all([
       ...eggs.map(e => fly(e.label.position.clone().setZ(e.at.z))),
-      this.time.run(H.sumMs * k, p => eggs.forEach(({ baby, label }) => {
-        baby.leave(p);
-        label.scale.setScalar(1 + 0.4 * p);
-        label.alpha = 1 - p;
-      })),
+      this.leave(eggs, k),
     ]);
     this.clear(eggs);
     this.p.reels.clearWins(); // the field lights up again
@@ -93,28 +88,13 @@ export class HatchShow {
     });
   }
 
-  /** The babies fly off, their numbers meet in the middle and become the total. */
-  private async sum(eggs: Egg[], k: number): Promise<void> {
-    const from = eggs.map(e => e.label.position.clone());
-    const middle = new Vector3(CENTER.x, -CENTER.y, 0);
-    await this.time.run(H.sumMs * k, (p) => {
-      eggs.forEach(({ baby, label }, i) => {
-        baby.leave(p);
-        label.position.lerpVectors(from[i], middle, easeInOut(p));
-        label.scale.setScalar(1 - 0.3 * p);
-      });
-    });
-    eggs.forEach(({ label }) => { label.visible = false; });
-    const total = number(H.total);
-    total.set(`+${eggs.reduce((n, e) => n + e.spins, 0)}`);
-    total.at(CENTER.x, CENTER.y);
-    this.group.add(total);
-    this.p.fire.burst(middle.clone().setZ(60), 40, 110, 170);
-    await this.time.run(H.totalMs * k, (p) => {
-      total.scale.setScalar(Math.max(0.01, easeOutBack(Math.min(1, p * 3.5), 2)));
-      total.alpha = Math.min(1, (1 - p) * 6);
-    });
-    total.dispose();
+  /** The babies fly off, their numbers fade. */
+  private leave(eggs: Egg[], k: number): Promise<void> {
+    return this.time.run(H.leaveMs * k, p => eggs.forEach(({ baby, label }) => {
+      baby.leave(p);
+      label.scale.setScalar(1 + 0.4 * p);
+      label.alpha = 1 - p;
+    }));
   }
 
   update(dt: number): void {
