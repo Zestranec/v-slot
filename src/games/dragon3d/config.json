@@ -114,7 +114,6 @@
       "landing": { "ms": 700, "sweeps": 1, "hue": 0, "scale": 1.12, "flash": 0.3 },
       "turboLanding": { "ms": 380, "sweeps": 1, "hue": 0, "scale": 1.08, "flash": 0.25 }
     },
-    { "id": "dragon", "name": "Dragon Medal", "weight": 0 },
     { "id": "chest", "name": "Treasure Chest", "weight": 0 },
     { "id": "gold", "name": "Gold Hoard", "weight": 0 },
     { "id": "crystal", "name": "Crystal", "weight": 0 },
@@ -127,11 +126,10 @@
     { "id": "9", "name": "Nine", "weight": 9 }
   ],
   "paytable": {
-    "dragon": { "3": 200, "4": 1200 },
-    "chest": { "3": 70, "4": 250 },
-    "gold": { "3": 26, "4": 80 },
-    "crystal": { "3": 14, "4": 36 },
-    "goblet": { "3": 8, "4": 20 },
+    "chest": { "3": 70, "4": 340 },
+    "gold": { "3": 28, "4": 90 },
+    "crystal": { "3": 12, "4": 34 },
+    "goblet": { "3": 6, "4": 16 },
     "A": { "3": 40, "4": 200 },
     "K": { "3": 30, "4": 120 },
     "Q": { "3": 22, "4": 90 },
@@ -167,12 +165,11 @@
     "letters": ["A", "K", "Q", "J", "10", "9"],
     "sticky": "wild",
     "trigger": 3,
-    "perWild": 1,
     "composition": [
-      { "wild": 1, "dragon": 7, "chest": 12, "gold": 18, "crystal": 27, "goblet": 35 },
-      { "wild": 1, "dragon": 7, "chest": 12, "gold": 18, "crystal": 27, "goblet": 35 },
-      { "wild": 1, "dragon": 7, "chest": 12, "gold": 18, "crystal": 27, "goblet": 35 },
-      { "wild": 1, "dragon": 7, "chest": 12, "gold": 18, "crystal": 27, "goblet": 35 }
+      { "wild": 2, "egg": 1, "chest": 24, "gold": 40, "crystal": 58, "goblet": 75 },
+      { "wild": 2, "egg": 1, "chest": 24, "gold": 40, "crystal": 58, "goblet": 75 },
+      { "wild": 2, "egg": 1, "chest": 24, "gold": 40, "crystal": 58, "goblet": 75 },
+      { "wild": 2, "egg": 1, "chest": 24, "gold": 40, "crystal": 58, "goblet": 75 }
     ]
   },
   "reelStacks": {},
@@ -183,7 +180,7 @@
     { "egg": 2, "A": 10, "K": 11, "Q": 13, "J": 15, "10": 17, "9": 20 }
   ],
   "demo": {
-    "rtp": 3.97,
+    "rtp": 3.81,
     "reelComposition": [
       { "egg": 4, "A": 10, "K": 11, "Q": 13, "J": 15, "10": 17, "9": 20 },
       { "egg": 4, "A": 10, "K": 11, "Q": 13, "J": 15, "10": 17, "9": 20 },
@@ -192,10 +189,10 @@
     ],
     "respin": {
       "composition": [
-        { "wild": 3, "dragon": 15, "chest": 25, "gold": 38, "crystal": 58, "goblet": 75 },
-        { "wild": 3, "dragon": 15, "chest": 25, "gold": 38, "crystal": 58, "goblet": 75 },
-        { "wild": 3, "dragon": 15, "chest": 25, "gold": 38, "crystal": 58, "goblet": 75 },
-        { "wild": 3, "dragon": 15, "chest": 25, "gold": 38, "crystal": 58, "goblet": 75 }
+        { "wild": 4, "egg": 1, "chest": 27, "gold": 43, "crystal": 61, "goblet": 75 },
+        { "wild": 4, "egg": 1, "chest": 27, "gold": 43, "crystal": 61, "goblet": 75 },
+        { "wild": 4, "egg": 1, "chest": 27, "gold": 43, "crystal": 61, "goblet": 75 },
+        { "wild": 4, "egg": 1, "chest": 27, "gold": 43, "crystal": 61, "goblet": 75 }
       ]
     },
     "buyFeature": { "cost": 47 }

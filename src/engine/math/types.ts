@@ -27,6 +27,8 @@ export interface FeatureStep {
   lineWin: number;
   /** Cells that became sticky on this respin. */
   newSticky: StickyCell[];
+  /** Cells that granted extra respins on this one (already counted in `respinsLeft`). */
+  retrigger?: { reel: number; row: number; spins: number }[];
   /** Respins left after this one. */
   respinsLeft: number;
 }

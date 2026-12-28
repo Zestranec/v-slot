@@ -42,7 +42,7 @@ for (let i = 0; i < SPINS; i++) {
 }
 
 const forced = new DragonMath(cfg, profile, Math.random, true);
-let fWin = 0, fCollect = 0, fLines = 0, grands = 0, respins = 0, eggs = 0, fMax = 0;
+let fWin = 0, fCollect = 0, fLines = 0, grands = 0, respins = 0, eggs = 0, hatched = 0, fMax = 0;
 const tags: Record<string, number> = {};
 let buyBase = 0;
 const featureWins: number[] = []; // × total bet, feature only
@@ -56,6 +56,7 @@ for (let i = 0; i < FEATURES; i++) {
   fLines += f.totalWin - f.collect - f.fullBonus;
   if (f.fullBonus) grands++;
   respins += f.steps.length;
+  hatched += f.steps.reduce((n, s) => n + (s.retrigger?.length ?? 0), 0);
   const cells = [...f.initialSticky, ...f.steps.flatMap(s => s.newSticky)];
   eggs += cells.length;
   cells.forEach(c => { if (c.tag) tags[c.tag] = (tags[c.tag] ?? 0) + 1; });
@@ -95,7 +96,7 @@ const exact = exactTriggerRate();
 console.log(`Exact trigger    : 1 in ${(1 / exact).toFixed(2)} → feature RTP ${pct(exact * meanFeature)} (add the exact base RTP from npm run dragon3d:reels)`);
 console.log(`Hit frequency    : ${pct(hits / SPINS)}`);
 console.log(`Anticipation     : ${pct(teases / SPINS)} of spins, ${pct(teasesWon / Math.max(1, teases))} of them end in the feature`);
-console.log(`Respins / feature: ${(respins / FEATURES).toFixed(2)}   sticky / feature: ${(eggs / FEATURES).toFixed(2)}`);
+console.log(`Respins / feature: ${(respins / FEATURES).toFixed(2)}   sticky / feature: ${(eggs / FEATURES).toFixed(2)}   eggs / feature: ${(hatched / FEATURES).toFixed(2)}`);
 console.log(`GRAND (full nest): 1 in ${grands ? (FEATURES / grands).toFixed(0) : '∞'} features`);
 console.log(`Jackpots / feature: ${Object.entries(tags).map(([k, v]) => `${k} ${(v / FEATURES).toFixed(4)}`).join(', ')}`);
 const buyCost = (MODE === 'demo' ? raw.demo.buyFeature : raw.buyFeature).cost;

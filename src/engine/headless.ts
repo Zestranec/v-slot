@@ -21,7 +21,6 @@ export { gameEvents, type GameEventMap } from './core/GameEvents';
 export type { SpinPipeline, SpinContext } from './pipeline/SpinPipeline';
 export { buildSpinPipeline } from './pipeline/buildSpinPipeline';
 export { AnticipationDirector } from './reels/AnticipationDirector';
-export { planRespinStep } from './feature/respinStep';
 export { HtmlPaytable } from './ui/HtmlPaytable';
 export { planWinTicks, WIN_TIERS, type TickSegment } from './ui/winTicks';
 export { getWinCategory, type WinCategory } from './ui/winCategory';

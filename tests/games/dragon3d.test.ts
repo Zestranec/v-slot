@@ -10,13 +10,13 @@ const LINES = cfg.paylines.length;
 
 describe.each<MathMode>(['real', 'demo'])('Dragon 3D math (%s profile)', (mode) => {
   const profile = buildProfile(raw, strips, mode);
-  const { scatter, hatch, letters, sticky, perWild, trigger } = profile.respin;
+  const { scatter, hatch, letters, sticky, trigger } = profile.respin;
   const treasures = Object.keys(cfg.paytable).filter(s => !letters.includes(s));
 
-  it('base reels hold letters and eggs only, free-spin reels treasures and wilds only (no letters)', () => {
+  it('base reels hold letters and eggs only, free-spin reels treasures, wilds and eggs (no letters)', () => {
     const on = (reels: string[][]) => [...new Set(reels.flat())].sort();
     expect(on(profile.reels)).toEqual([...letters, scatter].sort());
-    expect(on(profile.nest)).toEqual([...treasures, sticky].sort());
+    expect(on(profile.nest)).toEqual([...treasures, sticky, scatter].sort());
   });
 
   it('first screen: a real base stop without a win, a trigger or a wild', () => {
@@ -60,32 +60,37 @@ describe.each<MathMode>(['real', 'demo'])('Dragon 3D math (%s profile)', (mode) 
       Object.values(seen).forEach(n => expect(Math.abs(n / mean - 1)).toBeLessThan(0.25));
     });
 
-    it('starts the nest empty: scatters do not stay or turn into wilds', () => {
+    it('starts the nest empty: the triggering eggs do not stay or turn into wilds', () => {
       for (const r of rounds) expect(r.feature!.initialSticky).toEqual([]);
     });
 
-    it('never shows an egg or a letter during respins and keeps sticky wilds in place', () => {
+    it('never shows a letter during respins and keeps sticky wilds in place', () => {
       for (const r of rounds) {
         const f = r.feature!;
         const stuck = new Set<string>();
         for (const step of f.steps) {
-          expect(step.grid.flat().filter(s => s === scatter || letters.includes(s))).toEqual([]);
+          expect(step.grid.flat().filter(s => letters.includes(s))).toEqual([]);
           stuck.forEach(k => { const [re, ro] = k.split(',').map(Number); expect(step.grid[re][ro]).toBe(sticky); });
           step.newSticky.forEach(c => { expect(c.symbol).toBe(sticky); stuck.add(`${c.reel},${c.row}`); });
         }
       }
     });
 
-    it('adds +1 respin per new wild (every wild, whatever the counter) and counts down otherwise', () => {
+    it('every egg in the nest hatches 1–5 more respins; wilds add none', () => {
+      const seen = new Set<number>();
       for (const r of rounds) {
         let left = r.feature!.initialRespins;
         for (const step of r.feature!.steps) {
-          const fullNest = step.respinsLeft === 0 && step.newSticky.length > 0;
-          if (!fullNest) expect(step.respinsLeft).toBe(left - 1 + step.newSticky.length * perWild);
+          const eggs = step.grid.flatMap((col, reel) => col.flatMap((s, row) => (s === scatter ? [`${reel},${row}`] : [])));
+          expect(step.retrigger!.map(e => `${e.reel},${e.row}`)).toEqual(eggs);
+          step.retrigger!.forEach(e => seen.add(e.spins));
+          const fullNest = step.grid.flat().every(s => s === sticky);
+          expect(step.respinsLeft).toBe(fullNest ? 0 : left - 1 + step.retrigger!.reduce((n, e) => n + e.spins, 0));
           left = step.respinsLeft;
         }
         expect(left).toBe(0);
       }
+      expect([...seen].sort()).toEqual([1, 2, 3, 4, 5]);
     });
 
     it('pays line wins only: wilds carry no value, totalWin = Σ step line wins', () => {

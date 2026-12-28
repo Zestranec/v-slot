@@ -173,7 +173,7 @@ function report(mode, reels) {
   });
 }
 
-// Design invariants: letters + eggs on the base reels, treasures + the sticky wild in the nest, nothing else.
+// Design invariants: letters + eggs on the base reels, treasures + eggs + the sticky wild in the nest, nothing else.
 for (const [mode, s] of Object.entries(strips)) {
   const { scatter, sticky } = cfg.respin;
   const check = (where, reels, allowed, must) => {
@@ -182,7 +182,8 @@ for (const [mode, s] of Object.entries(strips)) {
     if (!reels.flat().includes(must)) throw new Error(`${mode}: ${where} reels need "${must}"`);
   };
   check('base', s.reels, [...LETTERS, scatter], scatter);
-  check('nest', s.nest, [...TREASURES, sticky], sticky);
+  check('nest', s.nest, [...TREASURES, scatter, sticky], sticky);
+  check('nest', s.nest, [...TREASURES, scatter, sticky], scatter);
 }
 
 for (const [mode, s] of Object.entries(strips)) report(mode, s.reels);

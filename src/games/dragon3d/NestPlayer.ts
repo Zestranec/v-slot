@@ -1,5 +1,5 @@
 import {
-  formatMoney, gameEvents, planRespinStep, type FeatureRound, type SpinResult, type WinResult,
+  formatMoney, gameEvents, type FeatureRound, type SpinResult, type WinResult,
 } from '@/engine/headless';
 import { config } from './config';
 import type { DragonDirector } from './creature/DragonDirector';
@@ -14,9 +14,9 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 export interface NestStage { reels: Reels3D; meter: NestMeter; show: NestShow; hatch: HatchShow; director: DragonDirector; fire: FireBreath }
 
-/** What the free-spin reels show when they ride in: nest symbols without a win (reels 1 and 2 share no symbol, no wilds). */
+/** What the free-spin reels show when they ride in: treasures without a win (reels 1 and 2 share no symbol, no wilds or eggs). */
 export function nestGrid(f: FeatureRound): string[][] {
-  const pool = [...new Set(f.reelSymbols ?? [])].filter(s => s !== config.wild);
+  const pool = [...new Set(f.reelSymbols ?? [])].filter(s => s in config.paytable);
   return Array.from({ length: config.grid.cols }, (_, reel) => {
     const own = pool.filter((_s, i) => reel > 1 || i % 2 === reel);
     const from = Math.floor(Math.random() * own.length);
@@ -28,8 +28,8 @@ export function nestGrid(f: FeatureRound): string[][] {
  * Plays the Dragon's Nest round decided by DragonMath (same script as the
  * engine RespinPlayer): the eggs pulse → hatch, each with its number
  * of free spins (HatchShow) → NestShow.intro (night, the dragon breaks
- * the field) → free spins; every new WILD is set on fire by the dragon, sticks and
- * shoots a comet into the counter → NestShow.outro ("TOTAL WIN", dawn, base grid).
+ * the field) → free spins; every new WILD is set on fire by the dragon and sticks,
+ * every egg hatches and its number flies into the counter → NestShow.outro ("TOTAL WIN", dawn, base grid).
  */
 export class NestPlayer {
   constructor(private s: NestStage) {}
@@ -53,8 +53,7 @@ export class NestPlayer {
     let running = 0;
     meter.show(respins, money(0));
     for (const [index, step] of f.steps.entries()) {
-      const plan = planRespinStep(respins, step);
-      meter.setRespins(plan.during);
+      meter.setRespins(respins - 1);
       await this.spin(step.grid, fast);
       for (const c of step.newSticky) {
         director.burn(c.reel, c.row, ms(ft.newStickyMs));
@@ -64,11 +63,11 @@ export class NestPlayer {
       }
       running += step.lineWin;
       meter.setTotal(money(running));
-      if (plan.fly.length) {
-        await Promise.all(plan.fly.map(c => meter.fly(cellCenter(c.reel, c.row, 30), ms(ft.flyMs))));
-        if (plan.pop) meter.pop();
+      if (step.retrigger?.length) {
+        await hatch.playInNest(step.retrigger, fast, from => meter.fly(from, ms(ft.flyMs)));
+        meter.pop();
       }
-      respins = plan.after;
+      respins = step.respinsLeft;
       meter.setRespins(respins);
       if (step.wins.length) {
         reels.showWins({ grid: step.grid, wins: step.wins, totalWin: step.lineWin }, 900);

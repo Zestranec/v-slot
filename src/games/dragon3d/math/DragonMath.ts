@@ -13,9 +13,10 @@ type Rng = () => number;
  * The base reels hold letters and eggs only. 3+ eggs anywhere (rc.scatter)
  * start the nest: every egg hatches rc.hatch.min…max respins, drawn evenly.
  * The eggs only start the feature (they do not stay). Respins run on the nest
- * strips (wild + treasures, no letters, no eggs); every WILD (rc.sticky) that lands sticks and
- * adds rc.perWild respins (+1); sticky wilds substitute on lines and line
- * wins pay on every respin. Wilds pay nothing on their own. The round ends
+ * strips (wild + treasures + rare eggs, no letters): every egg that lands there
+ * hatches the same way and adds its respins (no 3 needed); every WILD (rc.sticky)
+ * sticks and substitutes on lines, but adds no respins and pays nothing on its
+ * own. Line wins pay on every respin. The round ends
  * when the respins run out or every cell holds a wild.
  * The whole round is decided here, the engine only replays it.
  */
@@ -40,9 +41,7 @@ export class DragonMath implements MathModel {
     }
     const trigger = this.scatters(result.grid);
     if (trigger.length >= this.rc.trigger) {
-      const { min, max } = this.rc.hatch;
-      const hatched = trigger.map(() => min + Math.floor(this.rng() * (max - min + 1)));
-      result.feature = this.playRespins(trigger, hatched);
+      result.feature = this.playRespins(trigger, trigger.map(() => this.hatch()));
     }
     return result;
   }
@@ -61,6 +60,12 @@ export class DragonMath implements MathModel {
     const out: [number, number][] = [];
     grid.forEach((col, reel) => col.forEach((s, row) => { if (s === this.rc.scatter) out.push([reel, row]); }));
     return out;
+  }
+
+  /** Free spins inside one egg. */
+  private hatch(): number {
+    const { min, max } = this.rc.hatch;
+    return min + Math.floor(this.rng() * (max - min + 1));
   }
 
   /** A sticky wild: no cash value of its own. */
@@ -89,17 +94,18 @@ export class DragonMath implements MathModel {
         if (s === this.rc.sticky && !sticky.has(`${reel},${row}`)) newSticky.push(this.stick(reel, row));
       }));
       newSticky.forEach(c => sticky.set(`${c.reel},${c.row}`, c));
-      respins = respins - 1 + newSticky.length * this.rc.perWild;
+      const retrigger = this.scatters(grid).map(([reel, row]) => ({ reel, row, spins: this.hatch() }));
+      respins = respins - 1 + retrigger.reduce((n, e) => n + e.spins, 0);
 
       const wins = evaluateLines(this.cfg, grid);
       const lineWin = wins.reduce((s, w) => s + w.multiplier, 0);
       lineWins += lineWin;
-      steps.push({ grid, wins, lineWin, newSticky, respinsLeft: sticky.size < cells ? respins : 0 });
+      steps.push({ grid, wins, lineWin, newSticky, retrigger, respinsLeft: sticky.size < cells ? respins : 0 });
     }
 
     return {
       kind: 'respins', trigger, triggerSpins: hatched, initialSticky: [], initialRespins, steps,
-      reelSymbols: [...new Set(this.nest.flat())],
+      reelSymbols: this.nest.flat(), // spinning reels show wilds and eggs as often as the strips hold them
       collect: 0, fullBonus: 0, totalWin: lineWins,
     };
   }
