@@ -1,8 +1,9 @@
 import { Group } from 'three';
 import { config } from '../config';
+import { easeOutBack } from '../gl/Timeline';
 import { Tile } from './Tile';
 
-type State = 'idle' | 'bounceUp' | 'spinUp' | 'spinning' | 'bounceDown' | 'settling';
+type State = 'idle' | 'bounceUp' | 'spinUp' | 'spinning' | 'bounceDown' | 'settling' | 'entering';
 
 const ROWS = config.grid.rows;
 const CELL = config.cellHeight;
@@ -27,6 +28,7 @@ export class Reel3D {
   private placed = 0;
   private targets: string[] | null = null;
   private onStop: (() => void) | null = null;
+  private entry = { from: 0, frames: 1, delay: 0 };
 
   constructor(index: number, private pickBlur: () => string) {
     for (let i = 0; i < ROWS + 2; i++) {
@@ -56,6 +58,15 @@ export class Reel3D {
     for (const t of this.tiles) { t.stopWin(); t.cancelLanding(); }
   }
 
+  /** The whole drum rides in from below (`side` 1) or from above (-1). */
+  enter(ids: string[], side: 1 | -1, frames: number, delay: number): void {
+    this.snapToTarget(ids);
+    this.entry = { from: side * (ROWS + 1.2) * CELL, frames, delay };
+    this.state = 'entering';
+    this.frame = 0;
+    this.offset = this.entry.from;
+  }
+
   /** Anticipation: raise the top speed. */
   boost(multiplier: number): void { this.maxSpeed = S.spinSpeed * multiplier; }
 
@@ -83,7 +94,12 @@ export class Reel3D {
 
   private step(dt: number): void {
     this.frame += dt;
-    if (this.state === 'bounceUp') {
+    if (this.state === 'entering') {
+      const { from, frames, delay } = this.entry;
+      const p = Math.min(Math.max(this.frame - delay, 0) / frames, 1);
+      this.offset = from * (1 - easeOutBack(p, 0.7));
+      if (p >= 1) this.state = 'idle';
+    } else if (this.state === 'bounceUp') {
       const p = Math.min(this.frame / S.bounceUp.duration, 1);
       this.offset = -(1 - (1 - Math.min(p * 2, 1)) ** 3) * Math.sin(p * Math.PI) * S.bounceUp.amount * CELL;
       if (p < 1) return;

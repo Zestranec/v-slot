@@ -46,6 +46,8 @@ export class Stage {
   get canvas(): HTMLCanvasElement { return this.renderer.domElement; }
 
   start(update: (dt: number) => void): void {
+    // shaders of things that are still hidden (the burning hole, splinters): no hitch in the middle of a flight
+    this.renderer.compile(this.main, this.camera);
     this.renderer.setAnimationLoop((now: number) => {
       const ms = now - this.last;
       if (ms < FRAME_MS * 0.9) return; // 120 Hz screens: 60 fps is enough

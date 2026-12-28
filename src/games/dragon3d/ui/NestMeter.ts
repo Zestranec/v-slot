@@ -12,7 +12,7 @@ const TAIL = 12;
 
 interface Comet { from: Vector3; to: Vector3; age: number; ms: number; side: number; done: () => void }
 
-/** Plate over the reels: "RESPINS 3 … NEST 12.00"; new respins fly in as fire comets. */
+/** Plate over the reels: "FREE SPINS 3 … NEST 12.00"; new respins fly in as fire comets. */
 export class NestMeter {
   readonly group = new Group();
   private plate = new Group();

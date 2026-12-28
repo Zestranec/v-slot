@@ -1,5 +1,5 @@
 import {
-  formatMoney, gameEvents, planRespinStep, t, type FeatureRound, type SpinResult, type WinResult,
+  formatMoney, gameEvents, planRespinStep, type FeatureRound, type SpinResult, type WinResult,
 } from '@/engine/headless';
 import { config } from './config';
 import type { DragonDirector } from './creature/DragonDirector';
@@ -7,24 +7,33 @@ import { cellCenter } from './creature/DragonDirector';
 import type { FireBreath } from './creature/FireBreath';
 import type { Reels3D } from './reels/Reels3D';
 import type { NestMeter } from './ui/NestMeter';
-import type { Banner } from './ui/Windows';
-import type { World } from './world/World';
+import type { NestShow } from './NestShow';
 
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
-export interface NestStage { reels: Reels3D; meter: NestMeter; banner: Banner; world: World; director: DragonDirector; fire: FireBreath }
+export interface NestStage { reels: Reels3D; meter: NestMeter; show: NestShow; director: DragonDirector; fire: FireBreath }
+
+/** What the free-spin reels show when they ride in: nest symbols without a win (reels 1 and 2 share no symbol, no wilds). */
+export function nestGrid(f: FeatureRound): string[][] {
+  const pool = [...new Set(f.reelSymbols ?? [])].filter(s => s !== config.wild);
+  return Array.from({ length: config.grid.cols }, (_, reel) => {
+    const own = pool.filter((_s, i) => reel > 1 || i % 2 === reel);
+    const from = Math.floor(Math.random() * own.length);
+    return Array.from({ length: config.grid.rows }, (_r, row) => own[(from + row) % own.length]);
+  });
+}
 
 /**
  * Plays the Dragon's Nest round decided by DragonMath (same script as the
- * engine RespinPlayer): scatters pulse → window → night falls → respins; every
- * new WILD is set on fire by the dragon, sticks and shoots a comet into the
- * respin counter → "TOTAL WIN" window → dawn, base grid restored.
+ * engine RespinPlayer): scatters pulse → NestShow.intro (night, the dragon breaks
+ * the field) → free spins; every new WILD is set on fire by the dragon, sticks and
+ * shoots a comet into the counter → NestShow.outro ("TOTAL WIN", dawn, base grid).
  */
 export class NestPlayer {
   constructor(private s: NestStage) {}
 
   async play(f: FeatureRound, baseGrid: string[][], lineBet: number, fast: boolean): Promise<void> {
-    const { reels, meter, banner, world, director, fire } = this.s;
+    const { reels, meter, show, director, fire } = this.s;
     const ft = config.featureTiming;
     const ms = (normal: number) => (fast ? normal * ft.fastFactor : normal);
     const money = (v: number) => formatMoney(config, v * lineBet);
@@ -34,9 +43,8 @@ export class NestPlayer {
     reels.showWins({ grid: baseGrid, wins: [trigger], totalWin: 0 }, 700);
     await wait(ms(ft.triggerMs));
     reels.clearWins();
-    world.setNight(true);
     reels.setBlurPool(f.reelSymbols ?? null);
-    await banner.show(t('feature.title'), t('feature.intro'), t('feature.won', { n: f.initialRespins }), ms(ft.introMs));
+    await show.intro(f.initialRespins, nestGrid(f), fast);
 
     let respins = f.initialRespins;
     let running = 0;
@@ -68,12 +76,9 @@ export class NestPlayer {
       await wait(ms(ft.stepPauseMs));
     }
 
-    await banner.show(t('feature.title'), t('feature.total'), money(f.totalWin), ms(ft.outroMs));
-    reels.clearSticky();
     meter.hide();
     reels.setBlurPool(null);
-    reels.snapTo(baseGrid);
-    world.setNight(false);
+    await show.outro(f.totalWin * lineBet, baseGrid, fast);
     gameEvents.emit('featureEnd', { totalWin: f.totalWin * lineBet });
   }
 

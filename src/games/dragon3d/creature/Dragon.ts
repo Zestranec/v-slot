@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { scene3d } from '../config';
 import { aimChain } from './aim';
+import type { Pose } from './flight';
 import type { FireBreath, JetShape } from './FireBreath';
 
 type Clip = 'idle' | 'roar' | 'fly';
@@ -35,6 +36,8 @@ export class Dragon {
   private mouthAt = new Vector3();
   private time = 0;
   private drop = 0;
+  /** Free flight: overrides the perch behind the frame. */
+  private pose: Pose | null = null;
 
   constructor(gltf: { scene: Object3D; animations: AnimationClip[] }, private fire: FireBreath) {
     const d = scene3d.dragon;
@@ -81,6 +84,18 @@ export class Dragon {
     this.current = name;
   }
 
+  /** Where the dragon sits between flights (or is right now, with the drop of a roar). */
+  get perch(): Pose {
+    const d = scene3d.dragon;
+    return [d.x, d.y + this.drop, d.z - this.drop * 1.5, d.scale, d.yaw, d.pitch];
+  }
+
+  /** Takes the dragon off its perch; `null` = back on it. */
+  fly(pose: Pose | null): void {
+    this.pose = pose;
+    if (pose) this.breath = null;
+  }
+
   lookAt(p: Vector3): void {
     this.lookGoal.copy(p);
   }
@@ -110,16 +125,19 @@ export class Dragon {
     const blowing = !!b && b.age > d.jawMs && b.age < b.ms + d.jawMs;
     this.look.lerp(this.lookGoal, Math.min(1, dt * (b ? 0.16 : 0.045)));
     // the roar clip throws the head back by itself: let it, unless there is fire to aim
-    this.aimGoal = b ? 1 : this.current === 'roar' ? 0 : d.gaze;
+    this.aimGoal = b ? 1 : this.current === 'idle' && !this.pose ? d.gaze : 0;
     this.aim += (this.aimGoal - this.aim) * Math.min(1, dt * 0.1);
     this.sway();
     // the roar rears up: step back and down so the head stays on screen
     const rear = this.current === 'roar' ? d.roarDrop : 0;
     this.drop += (rear - this.drop) * Math.min(1, dt * 0.06);
-    this.group.position.set(d.x, -d.y - this.drop, d.z - this.drop * 1.5);
+    const [x, y, z, scale, yaw, pitch] = this.pose ?? this.perch;
+    this.group.position.set(x, -y, z);
+    this.group.rotation.set(pitch, yaw, 0);
+    this.group.scale.setScalar(scale);
     aimChain(this.chain, this.look, this.aim);
 
-    const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : 0.12 + 0.1 * Math.sin(this.time * 1.7);
+    const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : this.pose ? 0.75 : 0.12 + 0.1 * Math.sin(this.time * 1.7);
     this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 0.22);
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);

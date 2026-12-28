@@ -113,6 +113,18 @@ export class Reels3D implements ReelsPort {
     grid.forEach((col, i) => this.reels[i].snapToTarget(col));
   }
 
+  /** Every tile on the field, sticky wilds included. */
+  get field(): Tile[] { return [...this.reels.flatMap(r => r.visible), ...this.sticky.map(s => s.tile)]; }
+
+  /** Sticky wilds lose their flames (the tiles themselves are about to fly). */
+  douse(): void { this.sticky.forEach((s) => { s.flame.on = false; }); }
+
+  /** New reels ride in one after the other. */
+  enter(grid: string[][], side: 1 | -1, ms: number): void {
+    const frames = (ms * 60) / 1000;
+    this.reels.forEach((r, i) => r.enter(grid[i], side, frames * 0.64, i * frames * 0.12));
+  }
+
   // ── wins ──
   showWins(result: SpinResult, cycleMs = 1500): void { this.highlight(result.wins, t => t.startWin(cycleMs)); }
   showWinsTurbo(result: SpinResult): void { this.highlight(result.wins, t => t.frameOnly()); }

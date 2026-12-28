@@ -3,13 +3,48 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { artTexture } from '../assets';
 import { config, scene3d, SKIN_SCALE } from '../config';
 import { gold, paintedGold } from '../gl/materials';
+import { Portal } from './Portal';
 
 const X = config.reelOffsetX, Y = config.reelOffsetY!, W = config.reelAreaWidth - config.symbol.gap, H = config.reelAreaHeight - config.symbol.gap;
 const { z: Z, y: TOP, light } = scene3d.frame;
 
-/** The painted dragon frame as relief (it catches the light of the fire) over its own shadow, drum separators and the dark well behind the reels. */
-export function buildReelFrame(): Group {
-  const g = new Group();
+/** The painted dragon frame as relief (it catches the light of the fire) over its own shadow, drum separators and the dark well behind the reels, or the hole the dragon leaves in it. */
+export class ReelFrame {
+  readonly group = new Group();
+  private portal = new Portal();
+  private wall: Mesh[];
+  private hole = 0;
+  private holeGoal = 0;
+
+  constructor() {
+    const { back, bars } = buildFrame(this.group);
+    this.wall = [back, bars];
+    this.group.add(this.portal.mesh);
+  }
+
+  /** The wall and the drum separators are smashed: the lair burns behind. */
+  smash(): void {
+    this.hole = this.holeGoal = 1;
+    this.portal.flash();
+  }
+
+  /** The fire in the hole dies down; then the wall is back. */
+  mend(): void { this.holeGoal = 0; }
+
+  /** Drum separators come back together with the reels. */
+  set separators(on: boolean) { this.wall[1].visible = on; }
+
+  update(dt: number): void {
+    const open = this.hole > 0;
+    this.hole = this.holeGoal ? 1 : Math.max(0, this.hole - dt / 24);
+    this.portal.mesh.visible = open;
+    this.wall[0].visible = !open;
+    this.portal.open = this.hole;
+    if (open) this.portal.update(dt);
+  }
+}
+
+function buildFrame(g: Group): { back: Mesh; bars: Mesh } {
   const back = new Mesh(new PlaneGeometry(W + 10, H + 10), new MeshStandardMaterial({ color: 0x0b0409, roughness: 0.9 }));
   back.position.set(X + W / 2, -(Y + H / 2), -58);
 
@@ -34,6 +69,7 @@ export function buildReelFrame(): Group {
   for (let i = 1; i < config.grid.cols; i++) {
     bars.push(new CapsuleGeometry(1.2, H - 8, 4, 8).translate(X + i * config.reelWidth - config.symbol.gap / 2, -(Y + H / 2), 1));
   }
-  g.add(back, new Mesh(mergeGeometries(bars), gold), shadow, art);
-  return g;
+  const separators = new Mesh(mergeGeometries(bars), gold);
+  g.add(back, separators, shadow, art);
+  return { back, bars: separators };
 }

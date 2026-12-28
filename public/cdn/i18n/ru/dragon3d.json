@@ -14,12 +14,13 @@
   "symbol.10": "Десять",
   "symbol.9": "Девять",
   "feature.title": "ГНЕЗДО ДРАКОНА",
-  "feature.respins": "РЕСПИНЫ",
+  "feature.respins": "ФРИСПИНЫ",
   "feature.collected": "ГНЕЗДО {amount}",
   "feature.total": "ОБЩИЙ ВЫИГРЫШ",
   "feature.intro": "ПОЗДРАВЛЯЕМ!",
-  "feature.won": "ВЫ ВЫИГРАЛИ {n} РЕСПИНОВ",
-  "feature.won.one": "ВЫ ВЫИГРАЛИ {n} РЕСПИН",
-  "feature.won.few": "ВЫ ВЫИГРАЛИ {n} РЕСПИНА",
-  "feature.won.many": "ВЫ ВЫИГРАЛИ {n} РЕСПИНОВ"
+  "feature.won": "ВЫ ВЫИГРАЛИ",
+  "feature.spins": "ФРИСПИНОВ",
+  "feature.spins.one": "ФРИСПИН",
+  "feature.spins.few": "ФРИСПИНА",
+  "feature.spins.many": "ФРИСПИНОВ"
 }

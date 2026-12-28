@@ -1,7 +1,9 @@
 import { type Group, Vector3 } from 'three';
 import { config, scene3d } from '../config';
 import { gameEvents } from '@/engine/headless';
+import { easeInOut, type Timeline } from '../gl/Timeline';
 import type { Dragon } from './Dragon';
+import { flightPose, type Pose } from './flight';
 import type { FireBreath } from './FireBreath';
 
 const { reelOffsetX: RX, reelWidth: RW, cellHeight: CH, reelAreaWidth: AW, reelAreaHeight: AH } = config;
@@ -14,8 +16,8 @@ const between = ([a, b]: number[]) => a + Math.random() * (b - a);
 
 /**
  * What the dragon does and when. Listens to gameEvents only (Hard Rule 10):
- * watches the spin, spits fire on a teasing reel, burns the reels when the
- * nest opens, roars on every BIG+ tier, and lives its own life while idle.
+ * watches the spin, spits fire on a teasing reel (the flights into and out of the nest
+ * are NestShow's), roars on every BIG+ tier, and lives its own life while idle.
  */
 export class DragonDirector {
   private idleIn = scene3d.idle.firstMs;
@@ -55,8 +57,27 @@ export class DragonDirector {
       if (category === 'big') dragon.play('roar');
       this.sweep(1500, 1.1);
     });
-    on('featureStart', () => { this.feature = true; dragon.play('roar'); this.sweep(1900, 1.25); });
-    on('featureEnd', () => { this.feature = false; dragon.play('roar'); this.rest(); });
+    on('featureStart', () => { this.feature = true; dragon.stopBreath(); dragon.play('roar'); }); // NestShow takes over
+    on('featureEnd', () => { this.feature = false; this.rest(); });
+  }
+
+  /** Out of sight (deep in the lair). */
+  set hidden(v: boolean) { this.dragon.group.visible = !v; }
+
+  /** A scripted flight (config.json → scene3d.flights) from where the dragon is; `return` and `rise` end on the perch. */
+  async fly(name: keyof typeof scene3d.flights, ms: number, time: Timeline): Promise<void> {
+    const { dragon } = this;
+    const path = scene3d.flights[name] as Pose[];
+    const home = name === 'return' || name === 'rise';
+    const start = name === 'hide' || name === 'dive' ? [dragon.perch] : [];
+    const keys = [...start, ...path, ...(home ? [dragon.perch] : [])];
+    dragon.play('fly', 0.25);
+    let landing = false;
+    await time.run(ms, (p) => {
+      dragon.fly(flightPose(keys, name === 'burst' ? p ** 1.25 : easeInOut(p)));
+      if (home && !landing && p > 0.72) { landing = true; dragon.play('idle', 0.6); }
+    });
+    if (home) dragon.fly(null);
   }
 
   /** Fire runs over the reels from side to side. */

@@ -1,4 +1,4 @@
-import { AmbientLight, DirectionalLight } from 'three';
+import { AmbientLight, DirectionalLight, Group } from 'three';
 import {
   buildSpinPipeline, forced, formatMoney, GameInput, HtmlPaytable, installQaHooks, keepScreenAwake, SpinLoop, t, Wallet, WinCycle,
   type SpinPipeline,
@@ -13,14 +13,16 @@ import { World } from './world/World';
 import { Dragon } from './creature/Dragon';
 import { DragonDirector } from './creature/DragonDirector';
 import { FireBreath } from './creature/FireBreath';
-import { buildReelFrame } from './reels/ReelFrame';
+import { ReelFrame } from './reels/ReelFrame';
 import { Reels3D } from './reels/Reels3D';
 import { Controls } from './ui/Controls';
 import { Celebration3D, LineInfo3D } from './ui/Overlays';
 import { NestMeter } from './ui/NestMeter';
 import { WinBox3D } from './ui/WinBox3D';
-import { Banner, BuyDialog } from './ui/Windows';
+import { BuyDialog } from './ui/BuyDialog';
+import { FieldText } from './ui/FieldText';
 import { NestPlayer } from './NestPlayer';
+import { NestShow } from './NestShow';
 
 /**
  * Composition root of the three.js game: the engine's renderer-free core
@@ -41,7 +43,10 @@ export class DragonGame {
   private lineInfo = new LineInfo3D();
   private celebration = new Celebration3D();
   private meter = new NestMeter();
-  private banner: Banner;
+  private frame = new ReelFrame();
+  private field = new Group();
+  private text: FieldText;
+  private show: NestShow;
   private buyDialog: BuyDialog;
   private paytable: HtmlPaytable;
   private winCycle: WinCycle;
@@ -54,7 +59,10 @@ export class DragonGame {
     this.world = new World(stage);
     this.director = new DragonDirector(new Dragon(dragonModel(), this.fire), this.fire);
     this.winBox = new WinBox3D(this.taps);
-    this.banner = new Banner(this.taps);
+    this.text = new FieldText(this.taps);
+    this.show = new NestShow({
+      reels: this.reels, frame: this.frame, world: this.world, director: this.director, fire: this.fire, text: this.text, field: this.field,
+    });
     this.buyDialog = new BuyDialog(this.taps);
     this.paytable = new HtmlPaytable(config, stage.canvas);
     this.controls = new Controls({
@@ -83,7 +91,7 @@ export class DragonGame {
 
   private buildPipeline(): SpinPipeline {
     const { reels, winBox, controls, wallet } = this;
-    const nest = new NestPlayer({ reels, meter: this.meter, banner: this.banner, world: this.world, director: this.director, fire: this.fire });
+    const nest = new NestPlayer({ reels, meter: this.meter, show: this.show, director: this.director, fire: this.fire });
     return buildSpinPipeline({
       cfg: config, slotMath: this.math, reelController: reels, winCelebration: this.celebration, winBox, hud: controls.hud,
       isButtonHeld: () => this.input.buttonHeld,
@@ -114,26 +122,28 @@ export class DragonGame {
       l.target.position.set(W / 2, -H / 2, 0);
       return [l, l.target];
     };
+    this.field.add(this.frame.group, this.reels.group);
     main.add(
       new AmbientLight(0x8877aa, 0.7),
       ...light(0xffe2c0, 2.2, 60, 40, 900), // key: warm, from the player's left shoulder
       ...light(0x7f9dff, 1.5, 560, -500, -350), // rim: the moon behind the dragon
       ...light(0xff5a18, 1.5, 270, 1500, 200), // bounce: lava below
-      this.fire.light, buildReelFrame(), this.reels.group, this.director.body, this.fire.mesh, this.world.embers,
+      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.fire.mesh, this.world.embers,
     );
     hud.add(new AmbientLight(0xffffff, 0.5), ...light(0xfff0d8, 2.4, 100, 200, 900), this.controls.group);
     over.add(
       new AmbientLight(0xffffff, 1), ...light(0xffffff, 2.5, 100, 0, 900), this.lineInfo.group, this.meter.group, this.winBox.group,
-      this.banner.group, this.buyDialog.group, this.celebration.group,
+      this.text.group, this.buyDialog.group, this.celebration.group,
     );
   }
 
   start(): void {
     const { controls, winBox } = this;
-    const parts = [this.reels, controls, winBox, this.banner, this.meter, this.celebration];
+    const parts = [this.reels, controls, winBox, this.text, this.frame, this.meter, this.celebration];
     this.stage.start((dt) => {
       this.fire.update(dt);
       this.director.update(dt);
+      this.show.update(dt);
       this.world.update(dt, this.fire.glow);
       parts.forEach(p => p.update(dt));
     });

@@ -14,10 +14,11 @@
   "symbol.10": "Ten",
   "symbol.9": "Nine",
   "feature.title": "DRAGON'S NEST",
-  "feature.respins": "RESPINS",
+  "feature.respins": "FREE SPINS",
   "feature.collected": "NEST {amount}",
   "feature.total": "TOTAL WIN",
   "feature.intro": "CONGRATULATIONS!",
-  "feature.won": "YOU WON {n} RESPINS",
-  "feature.won.one": "YOU WON {n} RESPIN"
+  "feature.won": "YOU WON",
+  "feature.spins": "FREE SPINS",
+  "feature.spins.one": "FREE SPIN"
 }

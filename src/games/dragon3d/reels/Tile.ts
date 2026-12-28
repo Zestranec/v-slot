@@ -39,6 +39,8 @@ export class Tile extends Object3D {
   /** Position along the reel strip, px from the top of the window to the top of the cell. */
   stripY = 0;
   symbolId = '';
+  /** Torn off its reel: Shatter moves it, place() only keeps the light. */
+  loose = false;
   private mat = new MeshStandardMaterial({ roughness: 0.62, metalness: 0, envMapIntensity: 0.12, emissive: 0xffffff, toneMapped: false, clippingPlanes: WINDOW });
   private body = new Mesh(slab, this.mat);
   private ring = new Mesh(ring, glowGold);
@@ -98,6 +100,10 @@ export class Tile extends Object3D {
 
   /** Place the tile on the drum: `offset` = bounce of the whole reel, px. */
   place(offset: number, dt: number): void {
+    if (this.loose) {
+      this.setWindow(false);
+      return;
+    }
     const u = config.reelAreaHeight / 2 - (this.stripY + offset + SH / 2);
     const a = u / R;
     this.pop += (this.popGoal - this.pop) * Math.min(1, dt * 0.2);
