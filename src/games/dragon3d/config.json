@@ -37,7 +37,7 @@
       "firstMs": 1600, "fireEveryMs": [9000, 15000], "gazeEveryMs": [2600, 6000], "fireMs": 1900, "roarChance": 0.3,
       "target": { "x": 560, "y": 120, "z": 330 }
     },
-    "nestMeter": { "y": 217, "h": 31, "z": 50, "spins": { "x": 24, "w": 172 }, "total": { "x": 330, "w": 186 } },
+    "nestMeter": { "x": 24, "y": 217, "w": 492, "h": 31, "z": 50, "spinsW": 172, "totalW": 186 },
     "portal": { "depth": 700 },
     "shatter": { "splinters": 90, "spread": 13, "lift": 6, "forward": 21, "spin": 0.16, "gravity": 0.5, "bulge": 100 },
     "show": { "hideMs": 850, "knocks": [420, 420, 300], "burstMs": 1500, "returnMs": 2600, "enterMs": 1100, "diveMs": 1700, "diveHit": 0.58, "riseMs": 1200, "countMs": 1200, "minFast": 0.6 },

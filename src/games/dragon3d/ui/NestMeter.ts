@@ -4,7 +4,7 @@ import { config, scene3d } from '../config';
 import { Label, Plate, type LabelStyle } from '../gl/Label';
 import { ORDER } from './order';
 
-/** Plates on the frame, game px: spins on the left, winnings on the right, room for the dragon's head in between. */
+/** Plate on the frame, game px: spins at the left end, winnings at the right end, the dragon's head hangs over the empty middle. */
 const M = scene3d.nestMeter;
 const PAD = 14;
 const TEXT: LabelStyle = { size: 17, fill: ['#FFF3C4', '#FFC94A'], stroke: '#2A0A00', strokeWidth: 3 };
@@ -14,14 +14,14 @@ interface Comet { from: Vector3; to: Vector3; age: number; ms: number; side: num
 
 /**
  * "FREE SPINS 3" and "NEST 12.00" on the frame; new respins fly in as fire comets.
- * Part of the 3D scene: the dragon's head hangs over the plates, not under them.
+ * Part of the 3D scene: the dragon's head hangs over the plate, not under it.
  */
 export class NestMeter {
   readonly group = new Group();
   private plate = new Group();
-  private label = new Label({ ...TEXT, align: 'left', maxWidth: M.spins.w - 66 }, ORDER.meter + 1).at(M.spins.x + PAD, M.y);
+  private label = new Label({ ...TEXT, align: 'left', maxWidth: M.spinsW - 66 }, ORDER.meter + 1).at(M.x + PAD, M.y);
   private count = new Label({ ...TEXT, size: 23, fill: ['#FFFFFF', '#FFD34A'] }, ORDER.meter + 1);
-  private total = new Label({ ...TEXT, align: 'right', maxWidth: M.total.w - PAD * 2 }, ORDER.meter + 1).at(M.total.x + M.total.w - PAD, M.y);
+  private total = new Label({ ...TEXT, align: 'right', maxWidth: M.totalW - PAD * 2 }, ORDER.meter + 1).at(M.x + M.w - PAD, M.y);
   private bounce = 1;
   private comets: Comet[] = [];
   private sparks = new InstancedMesh(
@@ -30,9 +30,9 @@ export class NestMeter {
   private o = new Object3D();
 
   constructor() {
-    const plates = [M.spins, M.total].map(({ x, w }) => new Plate(ORDER.meter, { inner: false }).size(w, M.h).at(x + w / 2, M.y));
-    this.plate.add(...plates, this.label, this.count, this.total);
-    for (const p of [...plates, this.label, this.count, this.total]) p.material.depthTest = true;
+    const board = new Plate(ORDER.meter, { inner: false }).size(M.w, M.h).at(M.x + M.w / 2, M.y);
+    this.plate.add(board, this.label, this.count, this.total);
+    for (const p of [board, this.label, this.count, this.total]) p.material.depthTest = true;
     // in front of the frame relief, at the same place on the screen
     const k = 1 - M.z / scene3d.cameraDistance;
     this.plate.scale.set(k, k, 1);
@@ -52,7 +52,7 @@ export class NestMeter {
 
   setRespins(n: number): void {
     this.count.set(String(n));
-    this.count.at(M.spins.x + PAD + this.label.width + 10 + this.count.width / 2, M.y);
+    this.count.at(M.x + PAD + this.label.width + 10 + this.count.width / 2, M.y);
   }
 
   setTotal(amount: string): void { this.total.set(t('feature.collected', { amount })); }
