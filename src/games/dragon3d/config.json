@@ -30,15 +30,16 @@
     "winCoins": 180,
     "multiplier": { "size": 0.44, "y": 0.77, "outline": 0.22, "word": [0.6, 0.68] },
     "dragon": {
-      "x": 185, "y": 240, "z": -140, "scale": 10.5, "yaw": 0.55, "pitch": 0.2,
-      "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.75, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 95, "headLift": 340
+      "x": 200, "y": 222, "z": -20, "scale": 10.5, "yaw": 0.45, "pitch": -0.7,
+      "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.75, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 85, "headLift": 340,
+      "grip": {"paws": [[210, 189, 45], [314, 189, 45]], "hand": [0.1, 0.6, 0.8], "curl": [0.1, 0.35], "elbow": [1, 0.25, -0.3], "ease": 0.12}
     },
     "fire": { "particles": 520, "rate": 260, "size": 110, "life": 0.75, "spread": 0.2, "reach": 0.6, "light": 420 },
     "idle": {
       "firstMs": 1600, "fireEveryMs": [9000, 15000], "gazeEveryMs": [2600, 6000], "fireMs": 1900, "roarChance": 0.3,
       "target": { "x": 560, "y": 120, "z": 330 }
     },
-    "nestMeter": { "x": 24, "y": 217, "w": 492, "h": 31, "z": 50, "spinsW": 172, "totalW": 186 },
+    "nestMeter": { "x": 24, "y": 217, "w": 492, "h": 31, "z": 50, "spinsW": 148, "totalW": 152 },
     "heatBar": { "labelW": 150, "iconW": 35, "iconH": 26, "off": 0.22, "fillFrames": 150, "flyMs": 620, "glow": 0.34, "beat": 7 },
     "portal": { "depth": 700 },
     "shatter": { "splinters": 90, "spread": 13, "lift": 6, "forward": 21, "spin": 0.16, "gravity": 0.5 },

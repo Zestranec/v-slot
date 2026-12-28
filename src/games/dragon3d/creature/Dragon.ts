@@ -6,6 +6,7 @@ import { scene3d } from '../config';
 import { aimChain } from './aim';
 import type { Pose } from './flight';
 import { liftHead, towardsPlayer } from './headLift';
+import { PawGrip } from './PawGrip';
 import type { FireBreath, JetShape } from './FireBreath';
 
 type Clip = 'idle' | 'roar' | 'fly';
@@ -15,7 +16,7 @@ interface Breath { target: () => Vector3; ms: number; age: number; power: number
 const X = new Vector3(1, 0, 0);
 
 /**
- * The rigged dragon behind the reel frame. Authored clips (idle / roar / fly)
+ * The rigged dragon hanging on the reel frame by its front paws (`PawGrip`). Authored clips (idle / roar / fly)
  * drive the body; on top of them the neck and head aim at `look`, the jaw
  * opens for fire and the breath leaves the real mouth position.
  */
@@ -41,6 +42,7 @@ export class Dragon {
   private pose: Pose | null = null;
   /** Head and neck are drawn over the reels while the dragon sits on its perch, px. */
   private lift: { value: number };
+  private grip: PawGrip;
 
   constructor(gltf: { scene: Object3D; animations: AnimationClip[] }, private fire: FireBreath) {
     const d = scene3d.dragon;
@@ -64,9 +66,10 @@ export class Dragon {
     this.lift = liftHead(body!, new Map(this.chain.map(({ bone: b }, i) => [b, [0.3, 0.7, 1][i]])));
     this.skin.envMapIntensity = 0.55;
     this.group.add(gltf.scene);
+    this.grip = new PawGrip(gltf.scene);
     this.group.scale.setScalar(d.scale);
     this.group.position.set(d.x, -d.y, d.z);
-    this.group.rotation.set(d.pitch, d.yaw, 0);
+    this.group.rotation.set(d.pitch, d.yaw, 0, 'YXZ');
 
     this.mixer = new AnimationMixer(gltf.scene);
     for (const name of ['idle', 'roar', 'fly'] as const) {
@@ -138,9 +141,10 @@ export class Dragon {
     this.drop += (rear - this.drop) * Math.min(1, dt * 0.06);
     const [x, y, z, scale, yaw, pitch, roll] = this.at;
     this.group.position.set(x, -y, z);
-    this.group.rotation.set(pitch, yaw, roll ?? 0, roll === undefined ? 'XYZ' : 'YXZ');
+    this.group.rotation.set(pitch, yaw, roll ?? 0, 'YXZ');
     this.group.scale.setScalar(scale);
     this.lift.value += ((this.pose ? 0 : d.headLift) - this.lift.value) * Math.min(1, dt * 0.2);
+    this.grip.update(dt, !this.pose);
     aimChain(this.chain, this.look, this.aim);
 
     const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : this.pose ? 0.75 : 0.12 + 0.1 * Math.sin(this.time * 1.7);

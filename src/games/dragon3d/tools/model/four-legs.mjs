@@ -49,7 +49,7 @@ export function fourLegs(doc, mesh) {
     const move = inChest(WING_AT, side).toArray();
     const inner = (name) => [...twin.keys()].find(n => n.getName().startsWith(`${name}.${tag}`));
     const leg = ['shoulder', 'arm1', 'arm2', 'arm3'].map(bone);
-    const wingPose = wingPoser({ read, arm: leg, hand: ['FK.arm', 'IK.hand'].map(inner), inChest: (d) => inChest(d, side) });
+    const wingPose = wingPoser({ read, tag, arm: leg, hand: ['FK.arm', 'IK.hand'].map(inner), inChest: (d) => inChest(d, side) });
     for (const [name, clip] of Object.entries(clips)) {
       const { end } = read[name];
       for (const [node, wing] of twin) {
