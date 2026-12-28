@@ -28,6 +28,9 @@ export class DragonDirector {
   private feature = false;
   private time = 0;
 
+  /** The fire has reached the teasing reel (it starts to burn only now). */
+  onTeaseHit: (reel: number) => void = () => undefined;
+
   /** The dragon model, for the scene. */
   get body(): Group { return this.dragon.group; }
 
@@ -42,11 +45,11 @@ export class DragonDirector {
     on('reelsStopped', () => { this.spinning = false; this.rest(); });
     on('symbolLanding', ({ reel, row }) => {
       dragon.lookAt(cellCenter(reel, row, 40));
-      this.fire.burst(cellCenter(reel, row, 26), 7, 46, 44);
     });
     on('anticipationStart', ({ reel }) => {
       const x = RX + reel * RW + RW / 2;
-      dragon.breathe(() => new Vector3(x, -(RY + AH * (0.42 + 0.3 * Math.sin(this.time * 2.4))), 34), config.tease!.extraMs * 1.4, 0.75, { size: 92, spread: 0.12 });
+      dragon.breathe(() => new Vector3(x, -(RY + AH * (0.42 + 0.3 * Math.sin(this.time * 2.4))), 34), config.tease!.extraMs * 1.4, 0.75, { size: 92, spread: 0.12 },
+        () => this.onTeaseHit(reel));
     });
     on('anticipationEnd', () => dragon.stopBreath());
     on('win', ({ category }) => {

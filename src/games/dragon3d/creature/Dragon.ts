@@ -10,7 +10,7 @@ import type { FireBreath, JetShape } from './FireBreath';
 
 type Clip = 'idle' | 'roar' | 'fly';
 
-interface Breath { target: () => Vector3; ms: number; age: number; power: number; shape: JetShape }
+interface Breath { target: () => Vector3; ms: number; age: number; power: number; shape: JetShape; onHit?: () => void }
 
 const X = new Vector3(1, 0, 0);
 
@@ -105,10 +105,10 @@ export class Dragon {
     this.lookGoal.copy(p);
   }
 
-  /** Breathes fire at a (moving) target; a new breath replaces the running one. */
-  breathe(target: () => Vector3, ms: number, power = 1, shape: Partial<JetShape> = {}): void {
+  /** Breathes fire at a (moving) target; a new breath replaces the running one. `onHit`: the first flames have arrived. */
+  breathe(target: () => Vector3, ms: number, power = 1, shape: Partial<JetShape> = {}, onHit?: () => void): void {
     const f = scene3d.fire;
-    this.breath = { target, ms, age: 0, power, shape: { rate: f.rate, size: f.size, life: f.life, spread: f.spread, ...shape } };
+    this.breath = { target, ms, age: 0, power, shape: { rate: f.rate, size: f.size, life: f.life, spread: f.spread, ...shape }, onHit };
   }
 
   stopBreath(): void {
@@ -148,6 +148,10 @@ export class Dragon {
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);
 
+    if (b?.onHit && b.age > d.jawMs + b.shape.life * 1000 * scene3d.fire.reach) {
+      b.onHit();
+      b.onHit = undefined;
+    }
     if (b && blowing) this.fire.jet(this.mouth(), this.look, b.power, dt, b.shape);
     this.skin.emissiveIntensity = d.glow * (0.8 + 0.2 * Math.sin(this.time * 2.3)) + this.fire.glow * 0.8;
   }

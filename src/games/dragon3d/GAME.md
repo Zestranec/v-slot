@@ -14,7 +14,7 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 | `gl/` | `Stage` (renderer, four layers, adaptive resolution), `Label` / `Plate` (canvas-texture text and panels), `materials` (golds + environment map), `shapes` (icons), `noise` (GLSL), `Taps` (pointer → zones) |
 | `world/` | Background: `scenery` = the painted castle / mountains / lava of the original mockup as a 3D relief (depth map → real distances, so camera drift gives parallax) with a shader for running lava, clouds, glints, fire light and night; `embers`; `World` = camera drift, night mode |
 | `creature/` | `Dragon` (clips + procedural neck aim, jaw, mouth), `aim` (pure, tested), `FireBreath` (GPU particles + point light), `DragonDirector` (what the dragon does on which game event) |
-| `reels/` | `Tile` (3D slab, win pop, coin-flip landing), `Reel3D` (strip motion), `Reels3D` (`ReelsPort`, sticky wilds), `TeaseFX` / `FlameBorder`, `ReelFrame` |
+| `reels/` | `Tile` (3D slab; winners stay in place with a gold ring and pulsing light; landing = small swell + glint), `Reel3D` (strip motion), `Reels3D` (`ReelsPort`, sticky wilds), `TeaseFX` / `FlameBorder`, `ReelFrame` |
 | `ui/` | `Controls` + `Button3D`, `WinBox3D` + `Coins`, `BuyDialog`, `FieldText` (big words in the empty reel field), `Overlays` (line info, turbo words), `NestMeter` (plate on the frame, in the main layer: the dragon's head hangs over its empty middle; `scene3d.nestMeter`), `order` (draw order) |
 | `NestPlayer.ts` | Plays the Dragon's Nest round |
 | `HatchShow.ts` | The triggering eggs hatch and show their free spins (`creature/Hatchling`, `creature/eggShell`) |
@@ -29,13 +29,13 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 **Layers** (each with a fresh depth buffer): world (own camera) → main (dragon, frame, reels, fire) → hud → dim → over (windows, win show). The shared perspective camera is calibrated so that plane z = 0 equals game pixels: a mesh at `(x, -y, 0)` sits at game px `(x, y)`, z > 0 comes towards the player.
 
 ## The dragon
-Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer and `public/games/dragon3d/CREDITS.txt` must stay.** Clips `idle`, `roar`, `fly` (`fly` = every scripted flight). Each frame the clip poses the body, then `aimChain` bends neck and head to the look target and the jaw opens; fire starts at the mouth. The body stands behind the frame, but head and neck are depth-tested `dragon.headLift` px closer to the player (`creature/headLift.ts`), so the muzzle always hangs over the reels, popped-out winners and the flames of sticky wilds (`reels.flameLift`), never inside them; flights switch it off.
+Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer and `public/games/dragon3d/CREDITS.txt` must stay.** Clips `idle`, `roar`, `fly` (`fly` = every scripted flight). Each frame the clip poses the body, then `aimChain` bends neck and head to the look target and the jaw opens; fire starts at the mouth. The body stands behind the frame, but head and neck are depth-tested `dragon.headLift` px closer to the player (`creature/headLift.ts`), so the muzzle always hangs over the reels, winners and the flames of sticky wilds (`reels.flameLift`), never inside them; flights switch it off.
 
 | Event | Dragon |
 |---|---|
 | idle | looks around, glances at taps, breathes a long flame every 9–15 s, sometimes roars |
 | `spinStart` / `symbolLanding` | watches the reels / the landed egg, then every hatching egg |
-| `anticipationStart` | breathes on the teasing column until it lands |
+| `anticipationStart` | breathes on the teasing column until it lands; the column catches fire only when the flames reach it (`fire.reach` = share of a particle's life the flight takes) |
 | `winTier` (BIG+) | circles around the words and breathes fire at every new tier (`VictoryFlight`) |
 | `featureStart` / `featureEnd` | roars, then `NestShow` flies it / goes back to its idle life |
 | new WILD in the nest | sets the cell on fire |
@@ -86,7 +86,7 @@ Buttons carry icons only, no captions (the buy button = a shopping cart). SPIN (
 - HUD captions are live text (`gl/Label`) from i18n keys `label.*` at the `skin.ui.*Label` anchors.
 
 ## Landing animations
-The egg flips like a coin as it lands, with a flash and sparks: `config.json → symbols[].landing` / `turboLanding` (`sweeps` = full turns, `scale`, `flash`, `ms`; `hue` / `color` are not used in 3D).
+The egg grows a little and a glint runs across it as it lands (no turn); a new sticky wild does the same: `config.json → symbols[].landing` / `turboLanding` (`sweeps` = glints, `scale`, `flash`, `ms`; `hue` / `color` are not used in 3D).
 
 ## Anticipation
 `config.json → anticipation` (engine feature, see CLAUDE.md). Fires on 2 eggs already landed, from reel 3 (letters never pay HUGE+); `extraMs` / `speedBoost` / `veil` apply, the column burns (`FlameBorder`) and the dragon breathes on it. ≈4.7% of real spins (≈15% of those reach the nest), ≈13% in demo (≈33%). QA: `npm run dev`, `?game=dragon&force=anticipation`.

@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, Object3D, Path, Plane, Vector3, type Texture,
+  BoxGeometry, ExtrudeGeometry, Mesh, type MeshStandardMaterialParameters, MeshStandardMaterial, Object3D, Path, Plane, Vector3, type Texture,
 } from 'three';
 import type { LandingConfig } from '@/engine/headless';
 import { config, scene3d } from '../config';
@@ -45,21 +45,36 @@ function emptyArt(): Texture {
 
 const FRAME_MS = 1000 / 60;
 
-/** One reel cell: a 3D slab with the symbol art in relief. Pops out, tilts and wears a gold ring when it wins. */
+/** Symbol material with a diagonal glint: `shine` 0..1 runs it across the tile, outside of that it is off. */
+class TileMaterial extends MeshStandardMaterial {
+  readonly shine = { value: -1 };
+
+  constructor(params: MeshStandardMaterialParameters) {
+    super(params);
+    this.onBeforeCompile = (shader) => {
+      shader.uniforms.uShine = this.shine;
+      shader.fragmentShader = `uniform float uShine;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #ifdef USE_MAP
+          float glint = (vMapUv.x + (1.0 - vMapUv.y) * 0.5) / 1.5 - (uShine * 1.6 - 0.3);
+          totalEmissiveRadiance += vec3(1.0, 0.93, 0.76) * step(0.0, uShine) * (0.5 * exp(-glint * glint * 130.0) + 0.35 * exp(-pow(glint + 0.14, 2.0) * 900.0));
+        #endif`);
+    };
+  }
+}
+
+/** One reel cell: a 3D slab with the symbol art in relief. A winner stays in its place: it wears a gold ring and its light pulses. */
 export class Tile extends Object3D {
   /** Position along the reel strip, px from the top of the window to the top of the cell. */
   stripY = 0;
   symbolId = '';
   /** Torn off its reel: Shatter moves it, place() only keeps the light. */
   loose = false;
-  private mat = new MeshStandardMaterial({ roughness: 0.62, metalness: 0, envMapIntensity: 0.12, emissive: 0xffffff, toneMapped: false, clippingPlanes: WINDOW });
+  private mat = new TileMaterial({ roughness: 0.62, metalness: 0, envMapIntensity: 0.12, emissive: 0xffffff, toneMapped: false, clippingPlanes: WINDOW });
   private body = new Mesh(slab, this.mat);
   private ring = new Mesh(ring, glowGold);
   private bright = 1;
   private win: { age: number; cycle: number } | null = null;
   private land: { age: number; spec: LandingConfig } | null = null;
-  private popGoal = 0;
-  private pop = 0;
 
   constructor(id: string) {
     super();
@@ -96,19 +111,14 @@ export class Tile extends Object3D {
 
   startWin(cycleMs: number): void {
     this.win = { age: 0, cycle: cycleMs };
-    this.popGoal = 1;
     this.ring.visible = true;
   }
 
-  /** Turbo: ring only, no motion. */
-  frameOnly(): void {
-    this.ring.visible = true;
-    this.popGoal = 0.35;
-  }
+  /** Turbo: ring only, no pulse. */
+  frameOnly(): void { this.ring.visible = true; }
 
   stopWin(): void {
     this.win = null;
-    this.popGoal = 0;
     this.ring.visible = false;
   }
 
@@ -123,15 +133,10 @@ export class Tile extends Object3D {
     }
     const u = config.reelAreaHeight / 2 - (this.stripY + offset + SH / 2);
     const a = u / R;
-    this.pop += (this.popGoal - this.pop) * Math.min(1, dt * 0.2);
-    let z = R * (Math.cos(a) - 1) + this.pop * scene3d.reels.winPop;
-    let turnY = 0, turnX = 0, scale = 1 + this.pop * 0.05, flash = 0;
+    let z = R * (Math.cos(a) - 1), scale = 1, flash = 0, shine = -1;
     if (this.win) {
       this.win.age += dt * FRAME_MS;
       const p = this.win.age / this.win.cycle;
-      turnY = Math.sin(p * Math.PI * 2) * 0.42 * this.pop;
-      turnX = Math.sin(p * Math.PI * 4) * 0.08 * this.pop;
-      scale += Math.abs(Math.sin(p * Math.PI * 2)) * 0.05;
       flash = 0.12 + 0.12 * Math.sin(p * Math.PI * 4);
     }
     if (this.land) {
@@ -139,17 +144,16 @@ export class Tile extends Object3D {
       const { spec } = this.land;
       const p = Math.min(this.land.age / spec.ms, 1);
       const bell = Math.sin(p * Math.PI);
-      const e = 1 - (1 - p) ** 3;
-      // a coin-like full turn towards the player
-      turnY += e * Math.PI * 2 * spec.sweeps;
-      z += bell * (SW / 2 + 12);
+      z += bell * 12; // over its neighbours while it is bigger
+      shine = (p * spec.sweeps) % 1;
       scale += bell * (spec.scale - 1);
       flash += bell * spec.flash;
       if (p >= 1) this.land = null;
     }
-    this.setWindow(this.pop < 0.02 && !this.land);
+    this.setWindow(!this.land);
+    this.mat.shine.value = shine;
     this.position.set(this.position.x, -(TOP + config.reelAreaHeight / 2) + R * Math.sin(a), z - DEPTH);
-    this.rotation.set(-a * (1 - this.pop) + turnX, turnY, 0);
+    this.rotation.set(-a, 0, 0);
     this.scale.setScalar(scale);
     this.mat.color.setScalar(this.bright);
     this.mat.emissiveIntensity = scene3d.reels.selfLight * this.bright * (1 + flash);

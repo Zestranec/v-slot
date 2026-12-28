@@ -59,6 +59,9 @@ export class Reels3D implements ReelsPort {
     this.reels.forEach((reel, i) => reel.startSpin(result.grid[i], 1, () => this.reelDone(), true));
   }
 
+  /** The dragon's fire has reached the teasing reel. */
+  ignite(reel: number): void { this.tease.ignite(reel); }
+
   forceStop(): void {
     if (!this.spinning) return;
     this.director.cancel();

@@ -62,6 +62,7 @@ export class DragonGame {
     this.taps = new Taps(stage.canvas);
     this.world = new World(stage);
     this.director = new DragonDirector(new Dragon(dragonModel(), this.fire), this.fire);
+    this.director.onTeaseHit = reel => this.reels.ignite(reel);
     this.victory = new VictoryFlight(this.director, this.fire, stage);
     this.winBox = new WinBox3D(this.taps);
     this.text = new FieldText(this.taps);

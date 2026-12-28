@@ -32,7 +32,7 @@
       "x": 185, "y": 240, "z": -140, "scale": 10.5, "yaw": 0.55, "pitch": 0.2,
       "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.75, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 95, "headLift": 340
     },
-    "fire": { "particles": 520, "rate": 260, "size": 110, "life": 0.75, "spread": 0.2, "light": 420 },
+    "fire": { "particles": 520, "rate": 260, "size": 110, "life": 0.75, "spread": 0.2, "reach": 0.6, "light": 420 },
     "idle": {
       "firstMs": 1600, "fireEveryMs": [9000, 15000], "gazeEveryMs": [2600, 6000], "fireMs": 1900, "roarChance": 0.3,
       "target": { "x": 560, "y": 120, "z": 330 }
@@ -58,7 +58,7 @@
       "dive": [[245, 130, -30, 10.5, 0.9, -0.1], [330, 150, 200, 10.5, 1.7, -0.2], [300, 420, 420, 11, 2.9, 0], [270, 620, 80, 9, 3.14, 0.1], [270, 600, -420, 5, 3.14, 0], [270, 580, -680, 1.5, 3.14, 0]],
       "rise": [[200, 700, -420, 7, 0.4, 0]]
     },
-    "reels": { "drumRadius": 620, "tileDepth": 9, "winPop": 46, "relief": 1.5, "selfLight": 0.72, "loserLight": 0.38, "stickyLift": 7, "flameLift": 130 }
+    "reels": { "drumRadius": 620, "tileDepth": 9, "relief": 1.5, "selfLight": 0.72, "loserLight": 0.38, "stickyLift": 7, "flameLift": 130 }
   },
   "skin": {
     "sourceWidth": 971,
@@ -111,8 +111,8 @@
       "id": "egg",
       "name": "Dragon Egg",
       "weight": 2,
-      "landing": { "ms": 700, "sweeps": 1, "hue": 360, "scale": 1.14, "flash": 0.5 },
-      "turboLanding": { "ms": 380, "sweeps": 1, "hue": 360, "scale": 1.08, "flash": 0.35 }
+      "landing": { "ms": 700, "sweeps": 1, "hue": 0, "scale": 1.12, "flash": 0.3 },
+      "turboLanding": { "ms": 380, "sweeps": 1, "hue": 0, "scale": 1.08, "flash": 0.25 }
     },
     { "id": "dragon", "name": "Dragon Medal", "weight": 0 },
     { "id": "chest", "name": "Treasure Chest", "weight": 0 },

@@ -6,12 +6,17 @@ import { FlameBorder } from './FlameBorder';
 const { reelOffsetX: X, reelWidth: RW, reelAreaHeight: H, symbol, grid } = config;
 const CY = config.reelOffsetY! + H / 2;
 
-/** Anticipation: the teasing column burns, the others go dark (the dragon adds its own fire, see DragonDirector). */
+/**
+ * Anticipation: the teasing column burns, the others go dark — but only once the
+ * dragon's fire has reached it (`ignite`, see DragonDirector.onTeaseHit).
+ */
 export class TeaseFX implements AnticipationFXPort {
   readonly group = new Group();
   private columns: FlameBorder[] = [];
   private veils: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
   private active = -1;
+  /** Teasing reel the dragon has not hit yet. */
+  private waiting = -1;
 
   constructor() {
     for (let i = 0; i < grid.cols; i++) {
@@ -27,8 +32,18 @@ export class TeaseFX implements AnticipationFXPort {
     }
   }
 
-  start(reel: number): void { this.columns[reel].on = true; this.active = reel; }
+  start(reel: number): void { this.waiting = reel; }
+
+  /** The fire has arrived; ignored when the reel has landed meanwhile. */
+  ignite(reel: number): void {
+    if (this.waiting !== reel) return;
+    this.waiting = -1;
+    this.columns[reel].on = true;
+    this.active = reel;
+  }
+
   stop(reel: number): void {
+    if (this.waiting === reel) this.waiting = -1;
     this.columns[reel].on = false;
     if (this.active === reel) this.active = -1;
   }
