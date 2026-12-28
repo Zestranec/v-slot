@@ -1,4 +1,4 @@
-import { Group, LatheGeometry, type Material, Mesh, MeshStandardMaterial, Vector2 } from 'three';
+import { Group, type Material } from 'three';
 import {
   formatMoney, goToLobby, soundSettings, t, type BetControlsState, type GameActions, type Hud, type LoopViewPort, type SpinControl,
 } from '@/engine/headless';
@@ -6,7 +6,6 @@ import { config, uiAnchor, type UiAnchorName } from '../config';
 import { Label, Plate, type LabelStyle } from '../gl/Label';
 import type { IconName } from '../gl/shapes';
 import type { Taps } from '../gl/Taps';
-import { symbolTexture } from '../assets';
 import { Button3D } from './Button3D';
 
 const CAPTION: LabelStyle = { size: 13, fill: ['#FFE9A6', '#F2B84B'], shadow: 1.5 };
@@ -24,7 +23,7 @@ class SpinButton extends Button3D implements SpinControl {
   hitTest(x: number, y: number): boolean { return this.hit(x, y); }
 }
 
-/** Everything around the reels: 3D buttons, balance / bet plates, captions. */
+/** Everything around the reels: 3D buttons (icons only, no captions), balance / bet plates. */
 export class Controls implements LoopViewPort {
   readonly group = new Group();
   readonly spinButton: SpinButton;
@@ -35,12 +34,11 @@ export class Controls implements LoopViewPort {
   private auto: Button3D;
   private turbo: Button3D;
   private buy: Button3D;
-  private egg: Mesh;
 
   constructor(actions: GameActions, taps: Taps) {
-    const button = (name: UiAnchorName, icons: IconName[], onTap: () => void, iconY = 0, iconR = 0.62): Button3D => {
+    const button = (name: UiAnchorName, icons: IconName[], onTap: () => void, iconR: number): Button3D => {
       const a = uiAnchor(name);
-      const b = new Button3D(a.x, a.y, a.r, icons, { iconY, iconR });
+      const b = new Button3D(a.x, a.y, a.r, icons, { iconR });
       return this.wire(b, taps, onTap);
     };
     const s = uiAnchor('spin');
@@ -49,19 +47,14 @@ export class Controls implements LoopViewPort {
     window.addEventListener('pointerup', () => { this.spinButton.pressed = false; });
     taps.onAnyPress.push((x, y) => { if (this.spinButton.hit(x, y)) this.spinButton.pressed = true; });
 
-    this.minus = button('minus', ['minus'], () => actions.changeBet(-1), 0, 0.85);
-    this.plus = button('plus', ['plus'], () => actions.changeBet(1), 0, 0.85);
-    button('info', ['info'], actions.openPaytable, 0, 0.72);
-    this.auto = button('auto', ['auto'], actions.toggleAutoplay, 0.16, 0.66);
-    this.turbo = button('turbo', ['turbo'], actions.toggleQuickSpin, 0.18, 0.6);
-    this.buy = button('buy', [], actions.buyFeature);
-    this.egg = this.buildEgg();
+    this.minus = button('minus', ['minus'], () => actions.changeBet(-1), 0.85);
+    this.plus = button('plus', ['plus'], () => actions.changeBet(1), 0.85);
+    button('info', ['info'], actions.openPaytable, 0.72);
+    this.auto = button('auto', ['auto'], actions.toggleAutoplay, 0.84);
+    this.turbo = button('turbo', ['turbo'], actions.toggleQuickSpin, 0.78);
+    this.buy = button('buy', ['cart'], actions.buyFeature, 0.7);
     this.buildCorner(taps);
 
-    for (const [name, key] of [['autoLabel', 'button.auto'], ['turboLabel', 'button.turbo'], ['buyLabel', 'button.buy']] as const) {
-      const a = uiAnchor(name);
-      this.group.add(new Label({ ...CAPTION, maxWidth: a.w }, ORDER, t(key)).at(a.x, a.y, 9));
-    }
     this.hud = this.buildHud();
     this.group.add(...this.buttons.map(b => b.group));
   }
@@ -86,25 +79,6 @@ export class Controls implements LoopViewPort {
     draw();
     const f = uiAnchor('fullscreen');
     this.wire(new Button3D(f.x, f.y, f.r, ['fullscreen'], { iconR: 0.8 }), taps, toggleFullscreen);
-  }
-
-  /** A real dragon egg on the BUY button. */
-  private buildEgg(): Mesh {
-    const a = uiAnchor('buy');
-    const r = a.r * 0.36;
-    const profile = Array.from({ length: 17 }, (_, i) => {
-      const k = (i / 16) * Math.PI;
-      return new Vector2(Math.sin(k) * r * (1 - 0.16 * -Math.cos(k)), -Math.cos(k) * r * 1.28);
-    });
-    const map = symbolTexture('egg').clone();
-    map.repeat.set(0.34, 0.42);
-    map.offset.set(0.33, 0.36);
-    const egg = new Mesh(new LatheGeometry(profile, 28), new MeshStandardMaterial({
-      map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.35, envMapIntensity: 0.25, bumpMap: map, bumpScale: 2,
-    }));
-    egg.position.set(0, a.r * 0.2, a.r * 0.32);
-    this.buy.group.add(egg);
-    return egg;
   }
 
   private buildHud(): Hud {
@@ -150,8 +124,6 @@ export class Controls implements LoopViewPort {
 
   update(dt: number): void {
     for (const b of this.buttons) b.update(dt);
-    this.egg.rotation.y += dt * 0.012;
-    (this.egg.material as MeshStandardMaterial).color.setScalar(this.buy.enabled ? 0.7 : 0.3);
   }
 }
 

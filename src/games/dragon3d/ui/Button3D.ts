@@ -37,7 +37,7 @@ export class Button3D {
   private spinSpeed = 0;
   private icon: IconName | null = null;
 
-  constructor(readonly x: number, readonly y: number, readonly r: number, icons: IconName[], opts: { hero?: boolean; iconY?: number; iconR?: number } = {}) {
+  constructor(readonly x: number, readonly y: number, readonly r: number, icons: IconName[], opts: { hero?: boolean; iconR?: number } = {}) {
     this.group.position.set(x, -y, 0);
     this.hero = !!opts.hero;
     if (opts.hero) {
@@ -56,7 +56,7 @@ export class Button3D {
       const mat = gold.clone();
       mat.toneMapped = false; // bright yellow, like the original art
       const mesh = new Mesh(iconGeometry(name, iconR), mat);
-      mesh.position.set(0, (opts.iconY ?? 0) * r, r * 0.08);
+      mesh.position.set(0, 0, r * 0.08);
       mesh.visible = false;
       this.icons.set(name, mesh);
       this.group.add(mesh);

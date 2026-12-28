@@ -1,4 +1,4 @@
-import { type BufferGeometry, ExtrudeGeometry, Path, Shape } from 'three';
+import { type BufferGeometry, ExtrudeGeometry, Path, Shape, Vector2 } from 'three';
 
 /** Icon outlines (unit radius ≈ 1, y up) and extrusion helpers for the 3D buttons and the reel frame. */
 export function roundRectPath<T extends Path>(p: T, x: number, y: number, w: number, h: number, r: number): T {
@@ -60,7 +60,20 @@ const corner = (sx: number, sy: number): Shape => poly(([
   [0.6, 0.6], [0.6, 0.16], [0.43, 0.16], [0.43, 0.43], [0.16, 0.43], [0.16, 0.6],
 ] as [number, number][]).map(([x, y]) => [x * sx, y * sy]));
 
+/** Shopping cart: handle, basket with slots, two wheels. */
+function cart(): Shape[] {
+  const basket = poly([[-0.4, 0.3], [0.68, 0.3], [0.5, -0.24], [-0.26, -0.24]]);
+  for (const x of [-0.11, 0.11, 0.33]) {
+    const slot = new Path();
+    slot.setFromPoints([[x, 0.17], [x + 0.15, 0.17], [x + 0.13, -0.12], [x + 0.02, -0.12]].map(([px, py]) => new Vector2(px, py)));
+    basket.holes.push(slot);
+  }
+  const handle = poly([[-0.78, 0.6], [-0.42, 0.6], [-0.14, -0.4], [0.54, -0.4], [0.54, -0.27], [-0.23, -0.27], [-0.52, 0.47], [-0.78, 0.47]]);
+  return [handle, basket, circle(-0.08, -0.58, 0.12), circle(0.42, -0.58, 0.12)];
+}
+
 export const ICONS = {
+  cart,
   spin: () => arcArrow(0.56, 0.24, Math.PI * 1.95, Math.PI * 0.32, 0.3),
   stop: () => [rect(-0.44, -0.44, 0.88, 0.88, 0.12)],
   auto: () => [...arcArrow(0.5, 0.13, Math.PI * 0.98, Math.PI * 0.18, 0.2), ...arcArrow(0.5, 0.13, Math.PI * 1.98, Math.PI * 1.18, 0.2)],
