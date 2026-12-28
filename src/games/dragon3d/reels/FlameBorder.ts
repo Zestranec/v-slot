@@ -1,7 +1,11 @@
 import { AdditiveBlending, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { scene3d } from '../config';
 import { NOISE } from '../gl/noise';
 
-/** Burning rectangle outline (anticipating column, sticky wild): flames lick up from the border. */
+/**
+ * Burning rectangle outline (anticipating column, sticky wild): flames lick up from the border.
+ * Depth-tested `flameLift` px closer to the player: over the tiles and the frame, under the dragon's head (`dragon.headLift`).
+ */
 export class FlameBorder extends Mesh<PlaneGeometry, ShaderMaterial> {
   private goal = 0;
   private alpha = 0;
@@ -9,9 +13,15 @@ export class FlameBorder extends Mesh<PlaneGeometry, ShaderMaterial> {
   /** `reach`: how far flames spread from the border, px. */
   constructor(w: number, h: number, reach: number, order: number, heat = 1) {
     super(new PlaneGeometry(w + reach * 2, h + reach * 2), new ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
       uniforms: { uTime: { value: Math.random() * 20 }, uAlpha: { value: 0 } },
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      vertexShader: /* glsl */ `
+        varying vec2 vP;
+        void main() {
+          vP = position.xy;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * vec4(mv.xyz * (1.0 + ${scene3d.reels.flameLift.toFixed(1)} / mv.z), 1.0);
+        }`,
       fragmentShader: /* glsl */ `
         varying vec2 vP; uniform float uTime, uAlpha;
         ${NOISE}
