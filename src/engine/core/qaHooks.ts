@@ -22,7 +22,7 @@ export function installQaHooks(api: Omit<QaApi, 'events'>): void {
   if (!import.meta.env.DEV) return;
   const events: QaApi['events'] = [];
   const names: (keyof GameEventMap)[] = [
-    'spinStart', 'reelLand', 'symbolLanding', 'reelsStopped', 'anticipationStart', 'anticipationEnd',
+    'spinStart', 'reelLand', 'symbolLanding', 'reelsStopped', 'transform', 'anticipationStart', 'anticipationEnd',
     'featureStart', 'featureStep', 'tumble', 'multiplier', 'featureEnd', 'win', 'winTier', 'winCountEnd', 'balance', 'betChange', 'autoplay', 'quickSpin',
   ];
   names.forEach(name => gameEvents.on(name, () => events.push({ name, at: performance.now() })));

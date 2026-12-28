@@ -1,8 +1,9 @@
 import {
-  evaluateLines, random, ReelStripMath,
+  evaluateLines, random, ReelStripMath, toSpinResult,
   type FeatureRound, type FeatureStep, type MathModel, type SlotConfig, type SpinOptions, type SpinResult, type StickyCell,
 } from '@/engine/math';
-import type { MathProfile, RespinConfig } from './respinConfig';
+import { drawBreath } from './dragonBreath';
+import type { BreathConfig, MathProfile, RespinConfig } from './respinConfig';
 
 type Rng = () => number;
 
@@ -10,7 +11,8 @@ type Rng = () => number;
  * Dragon Hoard 3D math: base reel strips + "Dragon's Nest" sticky respins.
  * Pure (no Pixi/DOM) so tools/simulate.ts can run it in Node.
  *
- * The base reels hold letters and eggs only. 3+ eggs anywhere (rc.scatter)
+ * The base reels hold letters and eggs only. On some spins that do not start
+ * the nest the dragon burns a few letters into wilds (dragonBreath.ts). 3+ eggs anywhere (rc.scatter)
  * start the nest: every egg hatches rc.hatch.min…max respins, drawn evenly.
  * The eggs only start the feature (they do not stay). Respins run on the nest
  * strips (wild + treasures + rare eggs, no letters): every egg that lands there
@@ -23,12 +25,14 @@ type Rng = () => number;
 export class DragonMath implements MathModel {
   private base: ReelStripMath;
   private readonly rc: RespinConfig;
+  private readonly breath: BreathConfig;
   private readonly nest: string[][];
 
   constructor(private cfg: SlotConfig, profile: MathProfile,
-              private rng: Rng = random, private forceFeature = false) {
+              private rng: Rng = random, private forceFeature = false, private forceBreath = false) {
     this.base = new ReelStripMath(cfg, profile.reels, rng);
     this.rc = profile.respin;
+    this.breath = profile.breath;
     this.nest = profile.nest;
   }
 
@@ -42,6 +46,10 @@ export class DragonMath implements MathModel {
     const trigger = this.scatters(result.grid);
     if (trigger.length >= this.rc.trigger) {
       result.feature = this.playRespins(trigger, trigger.map(() => this.hatch()));
+    } else if (this.forceBreath || this.rng() < this.breath.chance) {
+      const { grid } = result;
+      const transform = drawBreath(this.cfg, this.breath, this.rc.sticky, this.rc.letters, grid, this.rng);
+      return { ...toSpinResult(this.cfg, transform.grid), grid, transform };
     }
     return result;
   }

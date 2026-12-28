@@ -28,11 +28,15 @@ const LINES = cfg.paylines.length;
 
 const math = new DragonMath(cfg, profile);
 let base = 0, hits = 0, triggers = 0, maxWin = 0, teases = 0, teasesWon = 0;
+let breaths = 0, below = 0;
+const breathWins: number[] = []; // × total bet
 for (let i = 0; i < SPINS; i++) {
   const r = math.spin();
   base += r.totalWin;
   const total = r.totalWin + (r.feature?.totalWin ?? 0);
   if (total > 0) hits++;
+  if (total > 0 && total < LINES) below++;
+  if (r.transform) { breaths++; breathWins.push(r.totalWin / LINES); }
   if (r.feature) triggers++;
   if (computeAnticipation(cfg, r.grid).some(Boolean)) {
     teases++;
@@ -93,8 +97,12 @@ console.log(`Mean feature win : ${meanFeature.toFixed(2)} × bet  (sticky ${(fCo
 console.log(`Feature RTP      : ${pct(featureRtp)}`);
 console.log(`TOTAL RTP        : ${pct(baseRtp + featureRtp)}`);
 const exact = exactTriggerRate();
-console.log(`Exact trigger    : 1 in ${(1 / exact).toFixed(2)} → feature RTP ${pct(exact * meanFeature)} (add the exact base RTP from npm run dragon3d:reels)`);
-console.log(`Hit frequency    : ${pct(hits / SPINS)}`);
+console.log(`Exact trigger    : 1 in ${(1 / exact).toFixed(2)} → feature RTP ${pct(exact * meanFeature)} `);
+console.log(`Hit frequency    : ${pct(hits / SPINS)}   mean win ${((base / LINES) / (hits - triggers)).toFixed(2)} × bet (without the nest)   below the bet: ${pct(below / hits)} of wins`);
+breathWins.sort((a, b) => a - b);
+const breathMean = breathWins.reduce((a, b) => a + b, 0) / Math.max(1, breaths);
+const bq = (p: number) => (breathWins[Math.floor(p * (breathWins.length - 1))] ?? 0).toFixed(1);
+console.log(`Dragon's breath  : 1 in ${(SPINS / breaths).toFixed(1)}   mean ${breathMean.toFixed(2)} × bet → RTP ${pct((breaths / SPINS) * breathMean)} (part of the base game)   median ${bq(0.5)}  p90 ${bq(0.9)}  p99 ${bq(0.99)}  max ${bq(1)}`);
 console.log(`Anticipation     : ${pct(teases / SPINS)} of spins, ${pct(teasesWon / Math.max(1, teases))} of them end in the feature`);
 console.log(`Respins / feature: ${(respins / FEATURES).toFixed(2)}   sticky / feature: ${(eggs / FEATURES).toFixed(2)}   eggs / feature: ${(hatched / FEATURES).toFixed(2)}`);
 console.log(`GRAND (full nest): 1 in ${grands ? (FEATURES / grands).toFixed(0) : '∞'} features`);

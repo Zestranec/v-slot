@@ -182,6 +182,12 @@ export class Reels3D implements ReelsPort {
     this.sticky.push({ tile, flame });
   }
 
+  /** A letter flares up and is a wild from now on (it burns until clearSticky). */
+  burnInto(reel: number, row: number, symbol: string): void {
+    this.reels[reel].visible[row].setSymbol(symbol);
+    this.addSticky({ reel, row, symbol, value: 0 });
+  }
+
   clearSticky(): void {
     for (const { tile, flame } of this.sticky) {
       tile.parent?.removeFromParent();

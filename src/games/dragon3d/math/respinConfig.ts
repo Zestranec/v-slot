@@ -14,6 +14,16 @@ export interface RespinConfig {
   composition: Record<string, number | undefined>[];
 }
 
+/** Shape of config.json → "breath": the dragon burns letters of the base reels into wilds. */
+export interface BreathConfig {
+  /** Share of the base spins without a nest trigger. */
+  chance: number;
+  /** How many letters burn → weight. */
+  wilds: Record<string, number>;
+  /** The burnt screen pays at least this, × total bet. */
+  minWin: number;
+}
+
 /** Everything DragonMath needs for one play mode (real / show). */
 export interface MathProfile {
   /** Base reel strips (strips.json → <mode>.reels). */
@@ -21,16 +31,18 @@ export interface MathProfile {
   /** Nest reel strips used during respins (strips.json → <mode>.nest). */
   nest: string[][];
   respin: RespinConfig;
+  breath: BreathConfig;
 }
 
 export type MathMode = 'real' | 'show';
 
 /** Merge the real profile with the overrides of the showcase from config.json → show. */
 export function buildProfile(
-  raw: { respin: RespinConfig; show?: { respin?: Partial<RespinConfig> } },
+  raw: { respin: RespinConfig; breath: BreathConfig; show?: { respin?: Partial<RespinConfig>; breath?: Partial<BreathConfig> } },
   strips: Record<MathMode, { reels: string[][]; nest: string[][] }>,
   mode: MathMode,
 ): MathProfile {
   const respin = mode === 'show' ? { ...raw.respin, ...raw.show?.respin } : raw.respin;
-  return { reels: strips[mode].reels, nest: strips[mode].nest, respin };
+  const breath = mode === 'show' ? { ...raw.breath, ...raw.show?.breath } : raw.breath;
+  return { reels: strips[mode].reels, nest: strips[mode].nest, respin, breath };
 }

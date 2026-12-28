@@ -12,7 +12,7 @@
  */
 const { chromium, devices } = require('playwright');
 const { spawn } = require('child_process');
-const { readdirSync, mkdirSync, existsSync } = require('fs');
+const { readdirSync, readFileSync, mkdirSync, existsSync } = require('fs');
 const { resolve } = require('path');
 
 const ROOT = resolve(__dirname, '..');
@@ -97,6 +97,17 @@ async function main() {
     await waitEvent('anticipationStart', t);
     await shot(`${id}-anticipation`);
     await waitEvent('reelsStopped', t);
+
+    // games whose dragon / wizard / … changes symbols after the reels stop (config.breath)
+    if (JSON.parse(readFileSync(resolve(ROOT, 'src/games', id, 'config.json'), 'utf8')).breath) {
+      where = `${id}/breath`;
+      await open(`game=${id}&lang=en&force=breath&seed=4`);
+      t = await now();
+      await page.evaluate(() => window.__vslot.spin());
+      await waitEvent('transform', t, 60000);
+      await shot(`${id}-breath`);
+      await waitEvent('win', t);
+    }
 
     where = `${id}/feature`;
     await open(`game=${id}&lang=en&force=feature&seed=2`);

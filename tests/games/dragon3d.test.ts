@@ -105,6 +105,34 @@ describe.each<MathMode>(['real', 'show'])('Dragon 3D math (%s profile)', (mode) 
     });
   });
 
+  it("dragon's breath: 2–5 letters become wilds, eggs never burn, the spin always returns the bet, and it never meets the nest", () => {
+    const math = new DragonMath(cfg, profile, createRng(31), false, true);
+    const counts = new Set<number>();
+    for (let i = 0; i < 1500; i++) {
+      const r = math.spin();
+      expect(!!r.transform).toBe(!r.feature);
+      if (!r.transform) continue;
+      const { cells, grid, symbol } = r.transform;
+      counts.add(cells.length);
+      expect(symbol).toBe(sticky);
+      expect(new Set(cells.map(String)).size).toBe(cells.length);
+      cells.forEach(([reel, row]) => { expect(letters).toContain(r.grid[reel][row]); expect(grid[reel][row]).toBe(sticky); });
+      // nothing else changes
+      grid.forEach((col, reel) => col.forEach((s, row) => { if (s !== sticky) expect(s).toBe(r.grid[reel][row]); }));
+      expect(grid.flat().filter(s => s === sticky)).toHaveLength(cells.length);
+      expect(r.wins).toEqual(evaluateLines(cfg, grid));
+      expect(r.totalWin).toBeGreaterThanOrEqual(LINES);
+    }
+    expect([...counts].sort()).toEqual([2, 3, 4, 5]);
+  });
+
+  it("the dragon breathes as often as the config says", () => {
+    const math = new DragonMath(cfg, profile, createRng(8));
+    let seen = 0, base = 0;
+    for (let i = 0; i < 40_000; i++) { const r = math.spin(); if (!r.feature) base++; if (r.transform) seen++; }
+    expect(Math.abs(seen / base / profile.breath.chance - 1)).toBeLessThan(0.12);
+  });
+
   it('is reproducible with the same seed', () => {
     const a = new DragonMath(cfg, profile, createRng(5), true).spin();
     const b = new DragonMath(cfg, profile, createRng(5), true).spin();
@@ -119,6 +147,19 @@ describe('Dragon 3D feature buy', () => {
     // a normal spin is not forced
     const plain = Array.from({ length: 200 }, () => math.spin());
     expect(plain.some(r => !r.feature)).toBe(true);
+  });
+});
+
+/** The base game must stay worth playing: wins are felt, not crumbs below the bet (seeded, real odds). */
+describe('Dragon 3D base game feel', () => {
+  it('about every fourth spin wins, 2× the bet or more on average, most wins return the bet', () => {
+    const math = new DragonMath(cfg, buildProfile(raw, strips, 'real'), createRng(404));
+    const wins: number[] = [];
+    const spins = 60_000;
+    for (let i = 0; i < spins; i++) { const w = math.spin().totalWin / LINES; if (w > 0) wins.push(w); }
+    expect(wins.length / spins).toBeGreaterThan(0.22);
+    expect(wins.reduce((a, b) => a + b, 0) / wins.length).toBeGreaterThan(2);
+    expect(wins.filter(w => w < 1).length / wins.length).toBeLessThan(0.35);
   });
 });
 

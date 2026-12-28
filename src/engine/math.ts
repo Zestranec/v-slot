@@ -5,7 +5,7 @@
  */
 export { resolveConfig, color, type RawSlotConfig, type SlotConfig } from './config/SlotConfig';
 export type {
-  SpinResult, WinResult, StickyCell, FeatureStep, FeatureRound, TumbleStep, MultiplierResult, FreeSpin, FreeSpinsRound,
+  SpinResult, WinResult, StickyCell, FeatureStep, FeatureRound, TumbleStep, SymbolTransform, MultiplierResult, FreeSpin, FreeSpinsRound,
 } from './math/types';
 export { evaluateLines, toSpinResult } from './math/evaluateLines';
 export { linePayout, lineBetOf } from './math/Paytable';

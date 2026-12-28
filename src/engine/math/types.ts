@@ -108,12 +108,24 @@ export interface FreeSpinsRound {
   totalWin: number;
 }
 
+/** Cells that turn into another symbol after the reels have stopped (e.g. burnt into wilds). */
+export interface SymbolTransform {
+  /** Changed cells [reel, row]. */
+  cells: [number, number][];
+  /** What they become. */
+  symbol: string;
+  /** Grid after the change; the spin's wins are the wins of this grid. */
+  grid: string[][];
+}
+
 export interface SpinResult {
-  /** Visible grid: grid[reel][row] (drop mode: the grid that drops in, before tumbles). */
+  /** Visible grid: grid[reel][row] (drop mode: the grid that drops in, before tumbles; with `transform`: the landed grid, before the change). */
   grid: string[][];
   wins: WinResult[];
   /** Sum of all line multipliers (× line bet) of the base spin (drop mode: tumbles × multiplier + scatter pay). */
   totalWin: number;
+  /** Played by the game between the reels stopping and the wins (its own pipeline stage). */
+  transform?: SymbolTransform;
   /** Bonus round triggered by this spin, played after the reels stop. */
   feature?: FeatureRound;
   /** Drop mode: cascades after the first drop, in order (empty / absent = no win). */

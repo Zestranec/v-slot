@@ -24,6 +24,7 @@ import { BuyDialog } from './ui/BuyDialog';
 import { FieldText } from './ui/FieldText';
 import { NestPlayer } from './NestPlayer';
 import { HatchShow } from './HatchShow';
+import { BreathShow } from './BreathShow';
 import { NestShow } from './NestShow';
 
 /**
@@ -33,7 +34,7 @@ import { NestShow } from './NestShow';
  */
 export class DragonGame {
   // ?force=feature (dev only) makes every spin trigger the Dragon's Nest
-  private math = new DragonMath(config, MATH, undefined, forced('feature'));
+  private math = new DragonMath(config, MATH, undefined, forced('feature'), forced('breath'));
   private wallet = new Wallet(config);
   private taps: Taps;
   private world: World;
@@ -51,6 +52,7 @@ export class DragonGame {
   private text: FieldText;
   private show: NestShow;
   private hatch: HatchShow;
+  private breath: BreathShow;
   private buyDialog: BuyDialog;
   private paytable: HtmlPaytable;
   private winCycle: WinCycle;
@@ -70,6 +72,7 @@ export class DragonGame {
       reels: this.reels, frame: this.frame, world: this.world, director: this.director, fire: this.fire, text: this.text, field: this.field,
     });
     this.hatch = new HatchShow({ reels: this.reels, director: this.director, fire: this.fire });
+    this.breath = new BreathShow({ reels: this.reels, director: this.director, fire: this.fire, winBox: this.winBox });
     this.buyDialog = new BuyDialog(this.taps);
     this.paytable = new HtmlPaytable(config, stage.canvas);
     this.controls = new Controls({
@@ -99,7 +102,7 @@ export class DragonGame {
   private buildPipeline(): SpinPipeline {
     const { reels, winBox, controls, wallet } = this;
     const nest = new NestPlayer({ reels, meter: this.meter, show: this.show, hatch: this.hatch, director: this.director, fire: this.fire });
-    return buildSpinPipeline({
+    const pipeline = buildSpinPipeline({
       cfg: config, slotMath: this.math, reelController: reels, winCelebration: this.celebration, winBox, hud: controls.hud,
       isButtonHeld: () => this.input.buttonHeld,
       setBalance: (b) => { wallet.balance = b; },
@@ -116,6 +119,12 @@ export class DragonGame {
       // drop-mode stages: this game never produces them
       playTumbles: () => Promise.resolve(),
       playFreeSpins: () => Promise.resolve(),
+    });
+    return pipeline.insertAfter('resolveTurboMode', {
+      name: 'dragonBreath',
+      execute: async (ctx) => {
+        if (ctx.result?.transform) await this.breath.play(ctx.result.transform, ctx.turbo || ctx.quick);
+      },
     });
   }
 
@@ -155,6 +164,7 @@ export class DragonGame {
       this.director.update(dt);
       this.show.update(dt);
       this.hatch.update(dt);
+      this.breath.update(dt);
       this.world.update(dt, this.fire.glow);
       parts.forEach(p => p.update(dt));
     });

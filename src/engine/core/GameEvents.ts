@@ -14,6 +14,8 @@ export interface GameEventMap {
   symbolLanding: { reel: number; row: number; symbol: string; turbo: boolean };
   /** All reels stopped; result known (wins not yet presented). */
   reelsStopped: { result: SpinResult };
+  /** Cells of the landed screen turned into another symbol (before the wins). */
+  transform: { cells: [number, number][]; symbol: string };
   anticipationStart: { reel: number };
   anticipationEnd: { reel: number };
   featureStart: { feature: FeatureRound | FreeSpinsRound };
