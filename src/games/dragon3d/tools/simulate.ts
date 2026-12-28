@@ -28,14 +28,32 @@ const LINES = cfg.paylines.length;
 
 const math = new DragonMath(cfg, profile);
 let base = 0, hits = 0, triggers = 0, maxWin = 0, teases = 0, teasesWon = 0;
-let breaths = 0, below = 0;
+let breaths = 0, below = 0, great = 0;
+/** Spins without the nest that pay this much or more, × bet. */
+const BIG_BASE = [10, 25, 50];
+const bigBase = BIG_BASE.map(() => 0);
+/** One player: SESSION.bank bets, SESSION.spins spins. */
+const SESSION = { bank: 100, spins: 200 };
+const session = { n: 0, bust: 0, up: 0, nest: 0 };
+let bank = SESSION.bank, played = 0, sawNest = false;
 const breathWins: number[] = []; // × total bet
 for (let i = 0; i < SPINS; i++) {
   const r = math.spin();
   base += r.totalWin;
   const total = r.totalWin + (r.feature?.totalWin ?? 0);
   if (total > 0) hits++;
-  if (total > 0 && total < LINES) below++;
+  if (!r.feature && total > 0 && total < LINES) below++;
+  if (!r.feature) BIG_BASE.forEach((x, k) => { if (total >= x * LINES) bigBase[k]++; });
+  if (r.transform && r.transform.cells.length >= profile.breath.great) great++;
+  bank += total / LINES - 1;
+  sawNest ||= !!r.feature;
+  if (++played === SESSION.spins || bank < 1) {
+    session.n++;
+    if (bank < 1) session.bust++;
+    if (bank > SESSION.bank) session.up++;
+    if (sawNest) session.nest++;
+    bank = SESSION.bank; played = 0; sawNest = false;
+  }
   if (r.transform) { breaths++; breathWins.push(r.totalWin / LINES); }
   if (r.feature) triggers++;
   if (computeAnticipation(cfg, r.grid).some(Boolean)) {
@@ -46,8 +64,7 @@ for (let i = 0; i < SPINS; i++) {
 }
 
 const forced = new DragonMath(cfg, profile, Math.random, true);
-let fWin = 0, fCollect = 0, fLines = 0, grands = 0, respins = 0, eggs = 0, hatched = 0, fMax = 0;
-const tags: Record<string, number> = {};
+let fWin = 0, fCollect = 0, fLines = 0, respins = 0, eggs = 0, hatched = 0, fMax = 0;
 let buyBase = 0;
 const featureWins: number[] = []; // × total bet, feature only
 for (let i = 0; i < FEATURES; i++) {
@@ -58,12 +75,10 @@ for (let i = 0; i < FEATURES; i++) {
   fWin += f.totalWin;
   fCollect += f.collect;
   fLines += f.totalWin - f.collect - f.fullBonus;
-  if (f.fullBonus) grands++;
   respins += f.steps.length;
   hatched += f.steps.reduce((n, s) => n + (s.retrigger?.length ?? 0), 0);
   const cells = [...f.initialSticky, ...f.steps.flatMap(s => s.newSticky)];
   eggs += cells.length;
-  cells.forEach(c => { if (c.tag) tags[c.tag] = (tags[c.tag] ?? 0) + 1; });
   fMax = Math.max(fMax, f.totalWin);
 }
 
@@ -99,14 +114,14 @@ console.log(`TOTAL RTP        : ${pct(baseRtp + featureRtp)}`);
 const exact = exactTriggerRate();
 console.log(`Exact trigger    : 1 in ${(1 / exact).toFixed(2)} → feature RTP ${pct(exact * meanFeature)} `);
 console.log(`Hit frequency    : ${pct(hits / SPINS)}   mean win ${((base / LINES) / (hits - triggers)).toFixed(2)} × bet (without the nest)   below the bet: ${pct(below / hits)} of wins`);
+console.log(`Big base wins    : ${BIG_BASE.map((x, k) => `${x}×+ 1 in ${(SPINS / Math.max(1, bigBase[k])).toFixed(0)}`).join(', ')}`);
+console.log(`Session          : ${SESSION.bank} bets, ${SESSION.spins} spins → bust ${pct(session.bust / session.n)}  in plus ${pct(session.up / session.n)}  saw the nest ${pct(session.nest / session.n)}`);
 breathWins.sort((a, b) => a - b);
 const breathMean = breathWins.reduce((a, b) => a + b, 0) / Math.max(1, breaths);
 const bq = (p: number) => (breathWins[Math.floor(p * (breathWins.length - 1))] ?? 0).toFixed(1);
-console.log(`Dragon's breath  : 1 in ${(SPINS / breaths).toFixed(1)}   mean ${breathMean.toFixed(2)} × bet → RTP ${pct((breaths / SPINS) * breathMean)} (part of the base game)   median ${bq(0.5)}  p90 ${bq(0.9)}  p99 ${bq(0.99)}  max ${bq(1)}`);
+console.log(`Dragon's breath  : 1 in ${(SPINS / breaths).toFixed(1)}   mean ${breathMean.toFixed(2)} × bet → RTP ${pct((breaths / SPINS) * breathMean)} (part of the base game)   median ${bq(0.5)}  p90 ${bq(0.9)}  p99 ${bq(0.99)}  max ${bq(1)}   great 1 in ${(SPINS / Math.max(1, great)).toFixed(0)} spins`);
 console.log(`Anticipation     : ${pct(teases / SPINS)} of spins, ${pct(teasesWon / Math.max(1, teases))} of them end in the feature`);
 console.log(`Respins / feature: ${(respins / FEATURES).toFixed(2)}   sticky / feature: ${(eggs / FEATURES).toFixed(2)}   eggs / feature: ${(hatched / FEATURES).toFixed(2)}`);
-console.log(`GRAND (full nest): 1 in ${grands ? (FEATURES / grands).toFixed(0) : '∞'} features`);
-console.log(`Jackpots / feature: ${Object.entries(tags).map(([k, v]) => `${k} ${(v / FEATURES).toFixed(4)}`).join(', ')}`);
 const buyCost = (MODE === 'show' ? raw.show.buyFeature : raw.buyFeature).cost;
 const buyMean = (buyBase + fWin) / FEATURES / LINES;
 console.log(`Feature buy      : mean ${buyMean.toFixed(2)} × bet (trigger spin ${(buyBase / FEATURES / LINES).toFixed(2)} + nest ${meanFeature.toFixed(2)}) → at ${buyCost} × bet: RTP ${pct(buyMean / buyCost)}  (cost for 96%: ${(buyMean / 0.96).toFixed(1)} × bet)`);
@@ -114,6 +129,6 @@ featureWins.sort((a, b) => a - b);
 const q = (p: number) => featureWins[Math.floor(p * (featureWins.length - 1))].toFixed(1);
 const share = (x: number) => pct(featureWins.filter(w => w >= x).length / featureWins.length);
 const cel = raw.celebration;
-console.log(`Feature win dist : p25 ${q(0.25)}  median ${q(0.5)}  p75 ${q(0.75)}  p95 ${q(0.95)}  p99 ${q(0.99)} × bet`);
+console.log(`Feature win dist : p25 ${q(0.25)}  median ${q(0.5)}  p75 ${q(0.75)}  p95 ${q(0.95)}  p99 ${q(0.99)} × bet   500×+ ${share(500)}  1000×+ ${share(1000)}  2500×+ ${share(2500)}`);
 console.log(`Feature banners  : BIG+ ${share(cel.big)}  HUGE+ ${share(cel.huge)}  EPIC+ ${share(cel.epic)}  MAX ${share(cel.max)} of features`);
-console.log(`Max win seen     : base ${(maxWin / LINES).toFixed(1)} × bet, feature ${(fMax / LINES).toFixed(1)} × bet`);
+console.log(`Max win seen     : spin ${(maxWin / LINES).toFixed(1)} × bet, feature ${(fMax / LINES).toFixed(1)} × bet`);

@@ -55,23 +55,30 @@ The engine loading screen (`index.html` + `engine/ui/loadingScreen.ts`) shows th
 
 | | real (= demo) | show |
 |---|---|---|
-| Letters alone, RTP / hit frequency (exact) | 42.3% / 21.7% | 40.3% / 20.8% |
-| Dragon's breath: how often / mean / RTP | 1 in 27 / 5.3× / ≈20% | 1 in 10 / 5.2× / ≈50% |
-| Base-game RTP (letters + breath) | ≈60.7% | ≈86.8% |
-| Wins without the nest: how often / mean / below the bet | ≈25% / ≈2.5× / ≈26% of them | ≈29% / ≈3.1× / ≈18% |
-| Eggs per base reel | 2·3·3·2 of ~95 | 4·4·4·4 of ~97 |
-| Nest trigger (exact) | 1 in 125.9 | 1 in 27.8 |
-| Wilds / eggs per nest reel | 2 / 1 in 200 | 4 / 1 in 211 |
-| Sticky wilds / hatched eggs / free spins per feature | ≈2.4 / ≈1.2 / ≈12.6 | ≈4.2 / ≈1.0 / ≈12.5 |
-| Feature win (× bet): median / mean | 28 / 44.9 | 47 / 74.7 |
-| Features with a MAX banner (≥175× bet) | ≈3% (1 in 34) | ≈9% |
-| Feature RTP | ≈35.6% | ≈269% |
-| **Total RTP** (`rtp` / `show.rtp`) | **≈96.3%** | **≈356%** |
+| Line wins without wilds, RTP | ≈38.3% | ≈35% |
+| Dragon's breath: how often / mean / RTP | 1 in 32 / 6.2× / ≈19.7% | 1 in 10 / 6.1× / ≈58% |
+| … of them great (8 letters) | 1 in ≈785 spins | 1 in ≈260 |
+| Base-game RTP | ≈58.0% | ≈93% |
+| Wins without the nest: how often / mean / below the bet | ≈28% / ≈2.1× / **never** | ≈34% / ≈3.1× / never |
+| Base wins of 10× / 25× / 50× and more | 1 in 262 / 818 / 2300 | — |
+| Eggs per base reel | 2·3·3·2 of ~90 | 4·4·3·3 of 91 |
+| Nest trigger (exact) | 1 in 108.1 | 1 in 27.7 |
+| Wilds / eggs per nest reel | 1 / 1 in 200 | 2 / 1 in 201 |
+| Sticky wilds (start wild included) / eggs / free spins per feature | ≈2.6 / ≈1.8 / ≈14.8 | ≈3.8 / ≈1.6 / ≈14.3 |
+| Feature win (× bet): least / median / mean | 15 / 25.4 / 41.4 | 15 / 31 / 65 |
+| Features of 500× / 1000× and more | 1 in ≈300 / ≈1070 | 1 in ≈90 / ≈240 |
+| Features with a MAX banner (≥175× bet) | ≈2.1% (1 in 47) | ≈6% |
+| Feature RTP | ≈38.3% | ≈235% |
+| **Total RTP** (`rtp` / `show.rtp`) | **≈96.3%** | **≈328%** |
+| 100 bets, 200 spins: broke / in plus / saw the nest | 10.5% / 31.7% / 82.6% | — |
 
-- **Base reels: letters / numbers (A K Q J 10 9, `respin.letters`) and eggs only. Nest (free-spin) reels: treasures (chest, gold, crystal, goblet), wilds and rare eggs — no letters.** Line pays (× line bet) 3/4: chest 70/340, gold 28/90, crystal 12/34, goblet 6/16; A 20/260, K 14/130, Q 10/70, J 10/45, 10 10/30, 9 10/24. Few symbols on the nest reels = many line hits, so the treasures pay little each and wilds are very rare: one more wild per reel multiplies the feature win.
-- **Why the letters come in pairs** (`reelStacks`: every letter block is 2 high) **and differ from reel to reel** (`reelComposition`): wins come in bunches of lines, so they are rarer but felt (mean ≈2.5× the bet; the old mix won on 45% of the spins, half of the wins below the bet). `tests/games/dragon3d.test.ts` guards this.
-- **Dragon's breath** (`breath`, `math/dragonBreath.ts`; playback `BreathShow`, numbers in `scene3d.breath`): on `chance` of the base spins that do not start the nest the dragon burns 2–5 letters (weights `wilds`) into wilds; the cells are drawn until the screen pays at least `minWin` × bet, one more letter burns if that is impossible. Eggs never burn. `SpinResult.transform` = cells + new grid; `grid` stays the landed one, wins are those of the new grid. A pipeline stage after `resolveTurboMode` plays it: the fire sweeps the reels from right to left, letters flare up as it passes and burn until the next spin. Event `transform`. QA: `?force=breath`.
-- **Dragon's Nest** (`respin`, `math/DragonMath.ts`): 3+ eggs anywhere (`respin.trigger`). Every triggering egg hatches `respin.hatch.min`…`max` = **1–5 free spins, each number equally likely**, drawn by the math (`FeatureRound.triggerSpins`, same order as `trigger`); their sum = `initialRespins`. The eggs do not stay; the nest starts empty. Every egg that lands during the free spins hatches the same way, one is enough (`FeatureStep.retrigger`, counted in `respinsLeft`). Every WILD that lands (`respin.sticky`) sticks to the end and substitutes on lines; it adds **no** free spins. The round ends when the spins run out or all 20 cells hold wilds. Line wins pay on every free spin; **wilds pay nothing on their own**.
+- **Where the symbols live.** Base reels: letters A K Q J (`respin.letters`), chest and gold in tall stacks (`reelStacks`, base only), eggs. Nest reels: chest, gold, crystal, goblet, wilds and rare eggs, no letters. No wild on the base strips: there it only comes from the dragon.
+- **No win below the bet in the base game**: every base symbol pays at least 20 × line bet = 1× bet for three (tested). Reels 1 and 2 hold opposite letters (`reelComposition`): wins stay rare enough to be worth something.
+- **Wild multipliers** (`wildMultipliers`: multiplier → weight; 1 = plain): drawn once when a wild lights up, in the breath and in the nest alike, and kept in the cell id (`wild:3`, engine `cellValue`). All multipliers in one winning line are **multiplied together** (`evaluateLines`). Wilds also pay on their own (paytable `wild`). The art is composed at runtime: `assets.ts` → `symbolTexture('wild:3')`, numbers in `scene3d.multiplier`.
+- **`maxWin`** = 5000× bet per spin, nest included: the round ends as soon as it is reached (the last step pays only what is left).
+- **Dragon's breath** (`breath`, `math/dragonBreath.ts`; playback `BreathShow`, numbers in `scene3d.breath`): on `chance` of the base spins that do not start the nest the dragon burns letters (count → weight in `wilds`) into wilds; cells and multipliers are drawn until the screen pays at least `minWin` × bet. From `great` letters on it is a GREAT BREATH (`breath.great` title). Eggs and treasures never burn. `SpinResult.transform` = cells + new grid; `grid` stays the landed one, wins are those of the new grid. A pipeline stage after `resolveTurboMode` plays it; the letters burn until the next spin. Event `transform`. QA: `?force=breath` (`&seed=6`: a great one with ×10).
+- **Dragon's Nest** (`respin`, `math/DragonMath.ts`): 3+ eggs anywhere (`respin.trigger`). Every triggering egg hatches `respin.hatch.min`…`max` = **1–5 free spins, each number equally likely** (`FeatureRound.triggerSpins`); their sum = `initialRespins`. The eggs do not stay. Before the first spin the dragon burns `startWilds` = 1 wild into a random cell (`initialSticky`). Every egg that lands during the free spins hatches the same way, one is enough (`FeatureStep.retrigger`). Every WILD sticks to the end with its multiplier; it adds no free spins. The round ends when the spins run out, all 20 cells hold wilds or `maxWin` is reached. **It always pays at least `minWin` = 15× bet**: `playNest` deals another round for the same eggs until one does.
+- The rules in the paytables name these numbers (15×, 5000×, 43×, the multipliers, 2 / 3 / 8 letters): `tests/games/dragon3d.test.ts` compares them with the config.
 - Playback (`NestPlayer`, same script as the engine `RespinPlayer`): trigger pulse → `HatchShow` → `NestShow.intro` → respins, shown to the player as **free spins** (every new WILD is set on fire and stays; every egg hatches in its cell, `HatchShow.playInNest`, and its number flies as a comet into the counter) → `NestShow.outro`.
 - **Hatching** (`HatchShow`, `creature/Hatchling`, `creature/eggShell`; numbers in `scene3d.hatch`): the triggering eggs become 3D (the painted egg projected onto a real shell), shake, crack along a zigzag and burst one after the other; a baby dragon (a small copy of the big model, bigger head) climbs out and only then the egg's `+N` appears. The babies fly off and the numbers fade; the sum is not shown here, it comes as "YOU WON N" after the dragon's burst. Drawn `lift` px closer to the player so the big dragon's head never covers an egg. Turbo / quick: `fast`.
 - **Transitions** (`NestShow`; numbers in `scene3d.show`, `shatter`, `portal`, paths in `scene3d.flights`, one pose = `[x, y, z, scale, yaw, pitch]`, spread evenly over the flight):
@@ -79,13 +86,13 @@ The engine loading screen (`index.html` + `engine/ui/loadingScreen.ts`) shows th
   - Out: the dragon dives through the field into the depth, the symbols are dragged along → "TOTAL WIN" + counting amount (`feature.total`) → dawn, the base reels come down with the triggering screen, the dragon climbs back up.
   - The words stay `featureTiming.introMs` / `outroMs`; a tap shows the final amount, the next one closes. Turbo / quick shorten everything (`fastFactor`, not below `show.minFast`).
 - **BIG … MAX wins** (`creature/VictoryFlight`, numbers in `scene3d.victory`): the dragon leaves the frame and circles around the words, breathing fire at every new tier, then flies home. For the circles its body and the fire move to the `over` scene, where the words are depth-tested (z = 0) — it passes behind them up high and in front of them down low; the dimming lives in its own `dim` scene below. Quick spins: the flying words stay long enough for a circle; the 0.5 s turbo banner only gets a sweep of fire. Whoever starts a flight takes the dragon over (`DragonDirector.take`), so the nest can interrupt it.
-- **Feature buy** (`buyFeature.cost`, showcase: `show.buyFeature`): **47× bet** in both profiles (also written in the paytables). `DragonMath.spin({ buyFeature: true })` redraws base spins until 3+ eggs land: trigger spin (≈0.2× bet) + nest (≈44.9×) → **buy RTP ≈96%** real, ≈160% show (`npm run dragon3d:sim` prints the "Feature buy" line).
-- `build-reels.mjs` enforces: only letters + eggs on base strips, only treasures + wilds + eggs on nest strips. Strips are drawn constructively (seeded, no identical neighbours).
+- **Feature buy** (`buyFeature.cost`, showcase: `show.buyFeature`): **43× bet** in both profiles (also written in the paytables). `DragonMath.spin({ buyFeature: true })` redraws base spins until 3+ eggs land: trigger spin (≈0.2× bet) + nest (≈41.4×) → **buy RTP ≈96.8%** real, ≈150% show (`npm run dragon3d:sim` prints the "Feature buy" line).
+- `build-reels.mjs` enforces: no wilds on base strips, no letters on nest strips. Strips are drawn constructively (seeded, no identical neighbours).
 - Retune: edit compositions → `npm run dragon3d:reels` (`-- --strips-only` skips the slow exact base report while only the nest changes) → `npm run dragon3d:sim -- real` and `-- show` ("Exact trigger" line + exact base RTP; "Feature win dist" / "Feature banners" show how often features hit BIG…MAX) → update `rtp` / `show.rtp`, the buy price and this table. `tests/games/dragon3d.test.ts` fails if MAX banners stop being rare.
 - QA: `npm run dev`, `?game=dragon&force=feature` — every spin triggers the nest (dev builds only).
 
 ## Story
-Night falls over the castle; the mother dragon guards her clutch. Three eggs on the reels hatch: every baby dragon brings one to five free spins. In the nest burning WILDs land and stay (sticky), every further egg keeps the night going for one to five more spins, and the wilds together they light up the lines. At dawn the nest pays its total win. `World.setNight` turns the scene to cold moonlight while the nest is active.
+Night falls over the castle; the mother dragon guards her clutch. Three eggs on the reels hatch: every baby dragon brings one to five free spins. Before the first spin the dragon sets one cell of the nest on fire: a WILD. More burning WILDs land and stay (sticky), every further egg keeps the night going for one to five more spins, and the wilds together they light up the lines. At dawn the nest pays its total win. `World.setNight` turns the scene to cold moonlight while the nest is active.
 
 ## Controls
 Buttons are painted layers (`ui/Button3D`: base, lit base, icon; sizes in `scene3d.buttons`) and carry icons only, no captions (the buy button = a shopping cart). SPIN (hold = turbo loop), − / + (bet), **i** (paytable, bottom-left), AUTO (autoplay toggle), TURBO (quick reels toggle), **BUY** (feature buy, bottom-right: confirmation window → Dragon's Nest), fullscreen, sound on/off (top-right), home (top-left).
@@ -99,8 +106,8 @@ Buttons are painted layers (`ui/Button3D`: base, lit base, icon; sizes in `scene
 The egg grows a little and a glint runs across it as it lands (no turn); a new sticky wild does the same: `config.json → symbols[].landing` / `turboLanding` (`sweeps` = glints, `scale`, `flash`, `ms`; `hue` / `color` are not used in 3D).
 
 ## Anticipation
-`config.json → anticipation` (engine feature, see CLAUDE.md). Fires on 2 eggs already landed, or on letters one short of a HUGE+ win, from reel 3; `extraMs` / `speedBoost` / `veil` apply, the column burns (`FlameBorder`) and the dragon breathes on it. ≈6% of real spins (≈13% of those reach the nest), ≈12% in the showcase (≈23%). QA: `npm run dev`, `?game=dragon&force=anticipation`.
+`config.json → anticipation` (engine feature, see CLAUDE.md). Fires on 2 eggs already landed, or on letters one short of a HUGE+ win, from reel 3; `extraMs` / `speedBoost` / `veil` apply, the column burns (`FlameBorder`) and the dragon breathes on it. ≈6% of real spins (≈16% of those reach the nest). QA: `npm run dev`, `?game=dragon&force=anticipation`.
 
 ## Tests
-`tests/games/dragon3d.test.ts` (both profiles, seeded): letters + eggs only on base strips, treasures, wilds and eggs only in the nest; every combination can land; 3+ eggs, each worth 1–5 spins with equal frequency, the nest starts empty, no letter in nest steps, sticky wilds stay, every nest egg adds 1–5 spins and wilds none, wilds carry no value and totalWin = Σ line wins, a bought spin always triggers, same seed → same round; dragon's breath (2–5 letters, no eggs, at least the bet back, never with the nest, as often as configured); **base game feel** (hit rate, mean win, share below the bet); **distribution guard**: MAX-banner features < 5% (real) / < 13% (show), median feature < 32× / < 50× bet.
+`tests/games/dragon3d.test.ts` (both profiles, seeded): which symbols live on which strips; every combination can land; 3+ eggs worth 1–5 spins with equal frequency, the start wild, sticky wilds keep their multiplier, minimum and maximum win, totalWin = Σ step wins, a bought spin always triggers, same seed → same round; dragon's breath (letters only, at least the bet back, every multiplier turns up, as often as configured); **base game feel** (hit rate, mean win, no win below the bet); **distribution guard**: MAX-banner features < 5% (real) / < 13% (show), median feature < 32× / < 50× bet; the numbers in the rules match the config.
 `tests/games/dragon3d-aim.test.ts`: the neck chain really points the head at its target.

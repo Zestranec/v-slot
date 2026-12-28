@@ -4,12 +4,16 @@ export interface RespinConfig {
   scatter: string;
   /** Every triggering egg, and every egg landing in the nest, hatches min…max free spins, each number equally likely. */
   hatch: { min: number; max: number };
-  /** Pay symbols of the base reels; every other pay symbol (the treasures) lives in the nest only. */
+  /** Letters: base reels only, the dragon's breath burns them. */
   letters: string[];
   /** Symbol that sticks during the respins and substitutes on lines (the wild); no cash value of its own. */
   sticky: string;
   /** Scatters needed anywhere on screen. */
   trigger: number;
+  /** Wilds the dragon burns into the nest before the first free spin. */
+  startWilds: number;
+  /** A nest never pays less than this, × total bet. */
+  minWin: number;
   /** Symbol counts per nest reel (input of tools/build-reels.mjs). */
   composition: Record<string, number | undefined>[];
 }
@@ -19,7 +23,9 @@ export interface BreathConfig {
   /** Share of the base spins without a nest trigger. */
   chance: number;
   /** How many letters burn → weight. */
-  wilds: Record<string, number>;
+  wilds: Record<string, number | undefined>;
+  /** From this many burnt letters on it is a GREAT breath (its own title). */
+  great: number;
   /** The burnt screen pays at least this, × total bet. */
   minWin: number;
 }
@@ -32,17 +38,26 @@ export interface MathProfile {
   nest: string[][];
   respin: RespinConfig;
   breath: BreathConfig;
+  /** Multiplier of a wild → weight (1 = a plain wild); base breath and nest alike. */
+  wildMultipliers: Record<string, number | undefined>;
+  /** Most a spin can pay, nest included, × total bet. */
+  maxWin: number;
 }
 
 export type MathMode = 'real' | 'show';
 
+interface RawMath {
+  respin: RespinConfig;
+  breath: BreathConfig;
+  wildMultipliers: MathProfile['wildMultipliers'];
+  maxWin: number;
+  show?: { respin?: Partial<RespinConfig>; breath?: Partial<BreathConfig> };
+}
+
 /** Merge the real profile with the overrides of the showcase from config.json → show. */
-export function buildProfile(
-  raw: { respin: RespinConfig; breath: BreathConfig; show?: { respin?: Partial<RespinConfig>; breath?: Partial<BreathConfig> } },
-  strips: Record<MathMode, { reels: string[][]; nest: string[][] }>,
-  mode: MathMode,
-): MathProfile {
+export function buildProfile(raw: RawMath, strips: Record<MathMode, { reels: string[][]; nest: string[][] }>, mode: MathMode): MathProfile {
+  const { wildMultipliers, maxWin } = raw;
   const respin = mode === 'show' ? { ...raw.respin, ...raw.show?.respin } : raw.respin;
   const breath = mode === 'show' ? { ...raw.breath, ...raw.show?.breath } : raw.breath;
-  return { reels: strips[mode].reels, nest: strips[mode].nest, respin, breath };
+  return { reels: strips[mode].reels, nest: strips[mode].nest, respin, breath, wildMultipliers, maxWin };
 }

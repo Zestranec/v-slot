@@ -1,7 +1,7 @@
-import { type AnimationClip, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
+import { type AnimationClip, CanvasTexture, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { assetUrl, trackProgress } from '@/engine/headless';
+import { assetUrl, cellSymbol, cellValue, trackProgress } from '@/engine/headless';
 import { config, scene3d } from './config';
 
 export interface DragonModel { scene: Object3D; animations: AnimationClip[] }
@@ -51,9 +51,52 @@ export async function loadAssets(anisotropy: number, onProgress: (value: number)
   model = gltf;
 }
 
+/** Art of a cell; a cell with a value ("wild:3") gets its multiplier in place of the painted word (kept for the next time). */
 export function symbolTexture(id: string): Texture {
   const tex = symbols.get(id);
-  if (!tex) throw new Error(`no art for symbol "${id}"`);
+  if (tex) return tex;
+  const plain = symbols.get(cellSymbol(id));
+  const by = cellValue(id);
+  if (!plain || by === null) throw new Error(`no art for symbol "${id}"`);
+  const marked = withMultiplier(plain, by);
+  symbols.set(id, marked);
+  return marked;
+}
+
+function withMultiplier(plain: Texture, by: number): Texture {
+  const image = plain.image as HTMLImageElement;
+  const canvas = document.createElement('canvas');
+  const { width: w, height: h } = image;
+  Object.assign(canvas, { width: w, height: h });
+  const c = canvas.getContext('2d')!;
+  c.drawImage(image, 0, 0);
+  const { size, y, outline, word } = scene3d.multiplier;
+  // the painted word fades out between word[0] and word[1] (shares of the height)
+  const fade = c.createLinearGradient(0, h * word[0], 0, h * word[1]);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, '#000');
+  c.globalCompositeOperation = 'destination-out';
+  c.fillStyle = fade;
+  c.fillRect(0, h * word[0], w, h);
+  c.globalCompositeOperation = 'source-over';
+  const px = h * size;
+  const gold = c.createLinearGradient(0, h * y - px / 2, 0, h * y + px / 2);
+  ['#FFFDE8', '#FFE14A', '#FF7A10'].forEach((col, i) => gold.addColorStop(i / 2, col));
+  c.font = `900 ${px}px "Arial Black", Arial, sans-serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.lineJoin = 'round';
+  c.lineWidth = px * outline;
+  c.strokeStyle = '#3A0800';
+  c.shadowColor = 'rgba(0,0,0,.8)';
+  c.shadowBlur = px * 0.12;
+  c.strokeText(`×${by}`, w / 2, h * y);
+  c.shadowColor = 'transparent';
+  c.fillStyle = gold;
+  c.fillText(`×${by}`, w / 2, h * y);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = plain.anisotropy;
   return tex;
 }
 

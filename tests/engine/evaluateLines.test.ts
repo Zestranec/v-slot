@@ -27,6 +27,20 @@ describe('evaluateLines', () => {
     expect(wins).toEqual([]);
   });
 
+  it('multiplies a win by the multipliers of all its wilds', () => {
+    const wins = evaluateLines(cfg, gridFromRows([['W:2', 'A', 'W:3'], ['S', 'B', 'S'], ['S', 'S', 'B']]));
+    expect(wins[0]).toMatchObject({ symbol: 'A', count: 3, multiplier: 10 * 2 * 3 });
+  });
+
+  it('pays wilds on their own when the paytable lists them, whichever is worth more', () => {
+    const own = testConfig({ paytable: { A: { '3': 10 }, B: { '3': 300 }, W: { '2': 50, '3': 400 } } });
+    const top = (row: string[]) => evaluateLines(own, gridFromRows([row, ['S', 'B', 'S'], ['B', 'S', 'S']]));
+    expect(top(['W', 'W:2', 'W'])[0]).toMatchObject({ symbol: 'W', count: 3, multiplier: 800 });
+    expect(top(['W', 'W', 'A'])[0]).toMatchObject({ symbol: 'W', count: 2, multiplier: 50 });
+    expect(top(['W', 'W', 'B'])[0]).toMatchObject({ symbol: 'B', count: 3, multiplier: 300 });
+    expect(top(['W', 'W', 'S'])[0]).toMatchObject({ symbol: 'W', count: 2 });
+  });
+
   it('sums multipliers in toSpinResult', () => {
     const r = toSpinResult(cfg, gridFromRows([['A', 'A', 'A'], ['B', 'B', 'B'], ['S', 'S', 'S']]));
     expect(r.totalWin).toBe(10 + 300);

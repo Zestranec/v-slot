@@ -72,7 +72,7 @@ def symbols():
         k = min(CELL[0] * TREASURE_FIT[0] / s.shape[1], CELL[1] * TREASURE_FIT[1] / s.shape[0])
         save(OUT / f'symbols/{name}.webp', centred(scale(s, s.shape[1] * k, s.shape[0] * k), CELL))
     sheet = load('letters')
-    for i, name in enumerate(['A', 'K', 'Q', 'J', '10', '9']):
+    for i, name in enumerate(['A', 'K', 'Q', 'J']):
         s = cut(sheet, (i % 3 * 512, i // 3 * 512, 512, 512))
         save(OUT / f'symbols/{name}.webp', centred(scale(s, s.shape[1] * LETTER_SCALE, s.shape[0] * LETTER_SCALE), CELL))
 

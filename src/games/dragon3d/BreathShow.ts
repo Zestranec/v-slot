@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { gameEvents, t, type SymbolTransform, type WinBoxPort } from '@/engine/headless';
-import { scene3d } from './config';
+import { MATH, scene3d } from './config';
 import { cellCenter, type DragonDirector } from './creature/DragonDirector';
 import type { FireBreath } from './creature/FireBreath';
 import { Timeline } from './gl/Timeline';
@@ -20,10 +20,10 @@ export class BreathShow {
     gameEvents.on('spinStart', () => s.reels.clearSticky());
   }
 
-  async play({ cells, symbol }: SymbolTransform, fast: boolean): Promise<void> {
+  async play({ cells, symbol, grid }: SymbolTransform, fast: boolean): Promise<void> {
     const { reels, director, fire, winBox } = this.s;
     const ms = B.sweepMs * (fast ? B.fast : 1);
-    winBox.setStatus(t('breath.title'));
+    winBox.setStatus(t(cells.length >= MATH.breath.great ? 'breath.great' : 'breath.title'));
     director.watch(cellCenter(1, 2, 60));
     director.sweep(ms, 1);
     // the jet needs a moment to leave the mouth and reach the reels
@@ -32,7 +32,7 @@ export class BreathShow {
     const gap = ms / order.length;
     for (const [reel, row] of order) {
       fire.burst(cellCenter(reel, row, 24).add(new Vector3(0, 0, 6)), B.sparks, 74, 62);
-      reels.burnInto(reel, row, symbol);
+      reels.burnInto(reel, row, grid[reel][row]); // may carry a multiplier
       await this.time.run(gap);
     }
     gameEvents.emit('transform', { cells, symbol });

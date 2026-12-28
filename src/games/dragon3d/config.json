@@ -28,6 +28,7 @@
     "frame": { "y": 360, "z": 9, "light": 0.95 },
     "embers": 90,
     "winCoins": 180,
+    "multiplier": { "size": 0.44, "y": 0.77, "outline": 0.22, "word": [0.6, 0.68] },
     "dragon": {
       "x": 185, "y": 240, "z": -140, "scale": 10.5, "yaw": 0.55, "pitch": 0.2,
       "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.75, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 95, "headLift": 340
@@ -106,7 +107,7 @@
     "autoplayPause": 250
   },
   "rtp": 0.96,
-  "buyFeature": { "cost": 47 },
+  "buyFeature": { "cost": 43 },
   "wild": "wild",
   "symbols": [
     { "id": "wild", "name": "Wild", "weight": 0 },
@@ -117,28 +118,25 @@
       "landing": { "ms": 700, "sweeps": 1, "hue": 0, "scale": 1.12, "flash": 0.3 },
       "turboLanding": { "ms": 380, "sweeps": 1, "hue": 0, "scale": 1.08, "flash": 0.25 }
     },
-    { "id": "chest", "name": "Treasure Chest", "weight": 0 },
-    { "id": "gold", "name": "Gold Hoard", "weight": 0 },
+    { "id": "chest", "name": "Treasure Chest", "weight": 1 },
+    { "id": "gold", "name": "Gold Hoard", "weight": 2 },
     { "id": "crystal", "name": "Crystal", "weight": 0 },
     { "id": "goblet", "name": "Goblet", "weight": 0 },
     { "id": "A", "name": "Ace", "weight": 4 },
     { "id": "K", "name": "King", "weight": 5 },
     { "id": "Q", "name": "Queen", "weight": 6 },
-    { "id": "J", "name": "Jack", "weight": 7 },
-    { "id": "10", "name": "Ten", "weight": 8 },
-    { "id": "9", "name": "Nine", "weight": 9 }
+    { "id": "J", "name": "Jack", "weight": 7 }
   ],
   "paytable": {
-    "chest": { "3": 70, "4": 340 },
-    "gold": { "3": 28, "4": 90 },
-    "crystal": { "3": 12, "4": 34 },
-    "goblet": { "3": 6, "4": 16 },
-    "A": { "3": 20, "4": 260 },
-    "K": { "3": 14, "4": 130 },
-    "Q": { "3": 10, "4": 70 },
-    "J": { "3": 10, "4": 45 },
-    "10": { "3": 10, "4": 30 },
-    "9": { "3": 10, "4": 24 }
+    "wild": { "3": 40, "4": 200 },
+    "chest": { "3": 30, "4": 150 },
+    "gold": { "3": 20, "4": 50 },
+    "crystal": { "3": 5, "4": 14 },
+    "goblet": { "3": 2, "4": 6 },
+    "A": { "3": 20, "4": 60 },
+    "K": { "3": 20, "4": 40 },
+    "Q": { "3": 20, "4": 30 },
+    "J": { "3": 20, "4": 24 }
   },
   "paylines": [
     [2, 2, 2, 2],
@@ -162,44 +160,48 @@
     [1, 2, 1, 2],
     [3, 2, 3, 2]
   ],
+  "maxWin": 5000,
+  "wildMultipliers": { "1": 78, "2": 14, "3": 5.5, "10": 2.5 },
   "respin": {
     "scatter": "egg",
     "hatch": { "min": 1, "max": 5 },
-    "letters": ["A", "K", "Q", "J", "10", "9"],
+    "letters": ["A", "K", "Q", "J"],
     "sticky": "wild",
     "trigger": 3,
+    "startWilds": 1,
+    "minWin": 15,
     "composition": [
-      { "wild": 2, "egg": 1, "chest": 24, "gold": 40, "crystal": 58, "goblet": 75 },
-      { "wild": 2, "egg": 1, "chest": 24, "gold": 40, "crystal": 58, "goblet": 75 },
-      { "wild": 2, "egg": 1, "chest": 24, "gold": 40, "crystal": 58, "goblet": 75 },
-      { "wild": 2, "egg": 1, "chest": 24, "gold": 40, "crystal": 58, "goblet": 75 }
+      { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
+      { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
+      { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
+      { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 }
     ]
   },
-  "breath": { "chance": 0.038, "minWin": 1, "wilds": { "2": 10, "3": 27, "4": 38, "5": 25 } },
-  "reelStacks": { "A": 2, "K": 2, "Q": 2, "J": 2, "10": 2, "9": 2 },
+  "breath": { "chance": 0.032, "minWin": 1, "great": 8, "wilds": { "2": 76, "3": 20, "8": 4 } },
+  "reelStacks": { "chest": 4, "gold": 3 },
   "reelComposition": [
-    { "egg": 2, "A": 4, "K": 9, "Q": 4, "J": 12, "10": 5, "9": 13 },
-    { "egg": 3, "A": 7, "K": 4, "Q": 11, "J": 5, "10": 13, "9": 6 },
-    { "egg": 3, "A": 5, "K": 6, "Q": 7, "J": 8, "10": 9, "9": 10 },
-    { "egg": 2, "A": 5, "K": 7, "Q": 8, "J": 8, "10": 9, "9": 10 }
+    { "egg": 2, "chest": 1, "gold": 2, "A": 4, "K": 31, "Q": 5, "J": 37 },
+    { "egg": 3, "chest": 1, "gold": 2, "A": 31, "K": 5, "Q": 37, "J": 4 },
+    { "egg": 3, "chest": 1, "gold": 2, "A": 18, "K": 18, "Q": 21, "J": 21 },
+    { "egg": 2, "chest": 1, "gold": 2, "A": 18, "K": 18, "Q": 21, "J": 21 }
   ],
   "show": {
     "breath": { "chance": 0.1 },
-    "rtp": 3.56,
+    "rtp": 3.28,
     "reelComposition": [
-      { "egg": 4, "A": 4, "K": 9, "Q": 4, "J": 12, "10": 5, "9": 13 },
-      { "egg": 4, "A": 7, "K": 4, "Q": 11, "J": 5, "10": 13, "9": 6 },
-      { "egg": 4, "A": 5, "K": 6, "Q": 7, "J": 8, "10": 9, "9": 10 },
-      { "egg": 4, "A": 5, "K": 7, "Q": 8, "J": 8, "10": 9, "9": 10 }
+      { "egg": 4, "chest": 1, "gold": 2, "A": 4, "K": 31, "Q": 5, "J": 37 },
+      { "egg": 4, "chest": 1, "gold": 2, "A": 31, "K": 5, "Q": 37, "J": 4 },
+      { "egg": 3, "chest": 1, "gold": 2, "A": 18, "K": 18, "Q": 21, "J": 21 },
+      { "egg": 3, "chest": 1, "gold": 2, "A": 18, "K": 18, "Q": 21, "J": 21 }
     ],
     "respin": {
       "composition": [
-        { "wild": 4, "egg": 1, "chest": 27, "gold": 43, "crystal": 61, "goblet": 75 },
-        { "wild": 4, "egg": 1, "chest": 27, "gold": 43, "crystal": 61, "goblet": 75 },
-        { "wild": 4, "egg": 1, "chest": 27, "gold": 43, "crystal": 61, "goblet": 75 },
-        { "wild": 4, "egg": 1, "chest": 27, "gold": 43, "crystal": 61, "goblet": 75 }
+        { "wild": 2, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
+        { "wild": 2, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
+        { "wild": 2, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
+        { "wild": 2, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 }
       ]
     },
-    "buyFeature": { "cost": 47 }
+    "buyFeature": { "cost": 43 }
   }
 }

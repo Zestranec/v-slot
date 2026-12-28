@@ -34,13 +34,12 @@ function mulberry32(seed) {
 }
 
 /**
- * Composition counts are blocks; `reelStacks` gives the block height per symbol.
+ * Composition counts are blocks; `stacks` (config.reelStacks, base reels only) gives the block height per symbol.
  * Constructive seeded draw: each block is picked weighted by what is left,
  * never equal to the previous one (and the strip must not repeat across the wrap).
  */
-function buildStrip(composition, seed) {
+function buildStrip(composition, seed, stacks = {}) {
   const rnd = mulberry32(seed);
-  const stacks = cfg.reelStacks ?? {};
   for (let attempt = 0; attempt < 10_000; attempt++) {
     const left = { ...composition };
     let total = Object.values(left).reduce((a, b) => a + b, 0);
@@ -64,9 +63,10 @@ function buildStrip(composition, seed) {
   throw new Error('Could not build strip without identical neighbours');
 }
 
-/** Pay symbols by where they live: letters only on the base reels, treasures only in the nest. */
+/** Pay symbols by where they live: letters only on the base reels, wilds only in the nest; some treasures on both. */
 const LETTERS = cfg.respin.letters;
 const TREASURES = Object.keys(cfg.paytable).filter(s => !LETTERS.includes(s));
+const BASE = Object.keys(cfg.paytable).filter(s => cfg.reelComposition.some(r => r[s]));
 
 const PROFILES = {
   real: { base: cfg.reelComposition, nest: cfg.respin.composition },
@@ -75,8 +75,8 @@ const PROFILES = {
 
 /**
  * Project rule: every paytable combination (symbol × 3, × 4, …) must be able
- * to land, else the paytable lies: letters on the base reels, treasures on the
- * nest reels (`symbols` = the ones this strip set is responsible for). Same logic as engine missingCombosOnStrips
+ * to land, else the paytable lies: letters + base treasures on the base reels,
+ * treasures + wild on the nest reels (`symbols` = the ones this strip set is responsible for). Same logic as engine missingCombosOnStrips
  * (math/combos.ts; the tests run that one): symbol on reels 0..n-1 and a
  * breaker (not the symbol, not wild) on reel n for a shorter combo.
  */
@@ -96,10 +96,10 @@ if (reportOnly) {
   for (const [mode, p] of Object.entries(PROFILES)) {
     const seed = mode === 'real' ? 0 : 500;
     strips[mode] = {
-      reels: p.base.map((comp, i) => buildStrip(comp, 1000 + seed + i)),
+      reels: p.base.map((comp, i) => buildStrip(comp, 1000 + seed + i, cfg.reelStacks)),
       nest: p.nest.map((comp, i) => buildStrip(comp, 2000 + seed + i)),
     };
-    assertAllCombos(`${mode} base`, strips[mode].reels, LETTERS);
+    assertAllCombos(`${mode} base`, strips[mode].reels, BASE);
     assertAllCombos(`${mode} nest`, strips[mode].nest, TREASURES);
     console.log(`${mode}: base ${strips[mode].reels.map(r => r.length).join('/')}  nest ${strips[mode].nest.map(r => r.length).join('/')}`);
   }
@@ -173,7 +173,7 @@ function report(mode, reels) {
   });
 }
 
-// Design invariants: letters + eggs on the base reels, treasures + eggs + the sticky wild in the nest, nothing else.
+// Design invariants: no wild on the base reels, no letter in the nest.
 for (const [mode, s] of Object.entries(strips)) {
   const { scatter, sticky } = cfg.respin;
   const check = (where, reels, allowed, must) => {
@@ -181,9 +181,10 @@ for (const [mode, s] of Object.entries(strips)) {
     if (alien) throw new Error(`${mode}: "${alien}" must not be on the ${where} reels`);
     if (!reels.flat().includes(must)) throw new Error(`${mode}: ${where} reels need "${must}"`);
   };
-  check('base', s.reels, [...LETTERS, scatter], scatter);
-  check('nest', s.nest, [...TREASURES, scatter, sticky], sticky);
-  check('nest', s.nest, [...TREASURES, scatter, sticky], scatter);
+  if (BASE.includes(sticky)) throw new Error('the wild must not be on the base reels');
+  check('base', s.reels, [...BASE, scatter], scatter);
+  check('nest', s.nest, [...TREASURES, scatter], sticky);
+  check('nest', s.nest, [...TREASURES, scatter], scatter);
 }
 
 for (const [mode, s] of Object.entries(strips)) report(mode, s.reels);

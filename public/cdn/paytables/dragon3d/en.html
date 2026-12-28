@@ -17,9 +17,9 @@
   .wild { display: flex; gap: 14px; padding: 12px; align-items: center; }
   .wild img { width: 110px; border-radius: 8px; }
   .wild b { color: var(--gold); font-size: 20px; letter-spacing: 2px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .sym { padding: 8px 6px 10px; text-align: center; }
-  .sym img { width: 78%; aspect-ratio: 119 / 88; display: block; margin: 4px auto 6px; }
+  .sym img { width: 62%; aspect-ratio: 119 / 88; display: block; margin: 4px auto 6px; }
   .sym .n { font-size: 10px; letter-spacing: 1px; color: var(--gold); text-transform: uppercase; }
   .sym .p { font-weight: bold; font-size: 14px; }
   .pl-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -45,7 +45,14 @@
 <body>
   <h1>{{title}}</h1>
   <p class="lead">Wins pay left to right on adjacent reels, starting from the leftmost reel.
-     Values are shown for the current bet of {{bet}}.</p>
+     Values are shown for the current bet of {{bet}}. In the base game <b>every win returns at least the bet</b>.</p>
+
+  <h2>Burning wild</h2>
+  <div class="card nest">
+    <div class="row"><img src="{{asset:symbols/wild.webp}}" alt="">
+      <div>The {{symbol:wild}} substitutes for every symbol except the Egg and may carry a multiplier: <b>×2, ×3 or ×10</b>. Several multipliers in one winning line are <b>multiplied together</b>: ×3 and ×10 make ×30.<br><b>4 × {{pay:wild:4}}<br>3 × {{pay:wild:3}}</b></div></div>
+    <p>The most one spin can pay, free spins included: <b>5000× the bet</b>. The free spins end when it is reached.</p>
+  </div>
 
   <h2>Dragon's Nest</h2>
   <div class="card nest">
@@ -53,41 +60,44 @@
       <div><b style="color:var(--gold);font-size:18px">{{symbol:egg}} — SCATTER</b><br>Worth <b>1 to 5 free spins</b>.</div></div>
     <p>3 or more Eggs anywhere start the <b>Dragon's Nest</b> free spins. A baby dragon hatches from every Egg and brings a random number of free spins: <b>1, 2, 3, 4 or 5</b>, each equally likely. The free spins of all Eggs add up. Example: 2 + 5 + 3 = 10 free spins.</p>
     <ol>
-      <li>Night falls and the nest opens: its reels hold treasures, {{symbol:wild}}s and Eggs, no letters or numbers.</li>
-      <li>Every {{symbol:wild}} that lands <b>sticks</b> until the end of the feature and substitutes for every treasure. It pays nothing on its own and adds no free spins.</li>
+      <li>Night falls and the nest opens: its reels hold treasures, {{symbol:wild}}s and Eggs, no letters.</li>
+      <li>Before the first free spin the dragon <b>burns one {{symbol:wild}}</b> into a random cell. Every {{symbol:wild}} <b>sticks</b> until the end of the free spins, together with its multiplier.</li>
       <li>A baby dragon also hatches from every Egg that lands during the free spins and adds <b>1 to 5 more free spins</b>. A single Egg is enough here.</li>
       <li>Line wins pay on every free spin; when the free spins run out, the <b>total win</b> of the nest is paid.</li>
+      <li>The nest <b>always pays at least 15× the bet</b>.</li>
     </ol>
   </div>
 
   <h2>Dragon's breath</h2>
   <div class="card nest">
     <div class="row"><img src="{{asset:symbols/wild.webp}}" alt="">
-      <div>At any moment in the base game the dragon may breathe fire on the reels: <b>2 to 5 letters</b> turn into {{symbol:wild}}s, which substitute for every letter. Such a spin <b>always wins at least the bet</b>. The dragon does not breathe on spins that start the free spins.</div></div>
+      <div>At any moment in the base game the dragon may breathe fire on the reels: <b>2 or 3 letters</b> turn into {{symbol:wild}}s. A <b>great breath</b> burns <b>8 letters</b> at once. Such a spin <b>always wins at least the bet</b>. The dragon does not breathe on spins that start the free spins.</div></div>
   </div>
 
   <h2>Feature buy</h2>
   <div class="card nest">
     <div class="row"><img src="{{asset:ui/buy.webp}}" alt="" style="width:72px">
-      <div>Press the <b>shopping cart</b> button (bottom right) to start the <b>Dragon's Nest</b> right away for <b>{{buyCost}}</b> — 47× the current bet. The bought spin always lands 3 or more Eggs; the free spins are counted and played as usual.</div></div>
+      <div>Press the <b>shopping cart</b> button (bottom right) to start the <b>Dragon's Nest</b> right away for <b>{{buyCost}}</b> — 43× the current bet. The bought spin always lands 3 or more Eggs; the free spins are counted and played as usual.</div></div>
+  </div>
+
+  <h2>Treasures — everywhere</h2>
+  <div class="grid">
+    <div class="card sym"><div class="n">{{symbol:chest}}</div><img src="{{asset:symbols/chest.webp}}" alt=""><div class="p">4 × {{pay:chest:4}}<br>3 × {{pay:chest:3}}</div></div>
+    <div class="card sym"><div class="n">{{symbol:gold}}</div><img src="{{asset:symbols/gold.webp}}" alt=""><div class="p">4 × {{pay:gold:4}}<br>3 × {{pay:gold:3}}</div></div>
   </div>
 
   <h2>Treasures — free spins only</h2>
   <div class="grid">
-    <div class="card sym"><div class="n">{{symbol:chest}}</div><img src="{{asset:symbols/chest.webp}}" alt=""><div class="p">4 × {{pay:chest:4}}<br>3 × {{pay:chest:3}}</div></div>
-    <div class="card sym"><div class="n">{{symbol:gold}}</div><img src="{{asset:symbols/gold.webp}}" alt=""><div class="p">4 × {{pay:gold:4}}<br>3 × {{pay:gold:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:crystal}}</div><img src="{{asset:symbols/crystal.webp}}" alt=""><div class="p">4 × {{pay:crystal:4}}<br>3 × {{pay:crystal:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:goblet}}</div><img src="{{asset:symbols/goblet.webp}}" alt=""><div class="p">4 × {{pay:goblet:4}}<br>3 × {{pay:goblet:3}}</div></div>
   </div>
 
-  <h2>Letters and numbers — base game only</h2>
+  <h2>Letters — base game only</h2>
   <div class="grid">
     <div class="card sym"><div class="n">{{symbol:A}}</div><img src="{{asset:symbols/A.webp}}" alt=""><div class="p">4 × {{pay:A:4}}<br>3 × {{pay:A:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:K}}</div><img src="{{asset:symbols/K.webp}}" alt=""><div class="p">4 × {{pay:K:4}}<br>3 × {{pay:K:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:Q}}</div><img src="{{asset:symbols/Q.webp}}" alt=""><div class="p">4 × {{pay:Q:4}}<br>3 × {{pay:Q:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:J}}</div><img src="{{asset:symbols/J.webp}}" alt=""><div class="p">4 × {{pay:J:4}}<br>3 × {{pay:J:3}}</div></div>
-    <div class="card sym"><div class="n">{{symbol:10}}</div><img src="{{asset:symbols/10.webp}}" alt=""><div class="p">4 × {{pay:10:4}}<br>3 × {{pay:10:3}}</div></div>
-    <div class="card sym"><div class="n">{{symbol:9}}</div><img src="{{asset:symbols/9.webp}}" alt=""><div class="p">4 × {{pay:9:4}}<br>3 × {{pay:9:3}}</div></div>
   </div>
 
   <h2>Winning lines ({{lines}})</h2>

@@ -17,9 +17,9 @@
   .wild { display: flex; gap: 14px; padding: 12px; align-items: center; }
   .wild img { width: 110px; border-radius: 8px; }
   .wild b { color: var(--gold); font-size: 20px; letter-spacing: 2px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .sym { padding: 8px 6px 10px; text-align: center; }
-  .sym img { width: 78%; aspect-ratio: 119 / 88; display: block; margin: 4px auto 6px; }
+  .sym img { width: 62%; aspect-ratio: 119 / 88; display: block; margin: 4px auto 6px; }
   .sym .n { font-size: 10px; letter-spacing: 1px; color: var(--gold); text-transform: uppercase; }
   .sym .p { font-weight: bold; font-size: 14px; }
   .pl-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -45,7 +45,14 @@
 <body>
   <h1>{{title}}</h1>
   <p class="lead">Выигрыши выплачиваются слева направо на соседних барабанах, начиная с крайнего левого.
-     Суммы указаны для текущей ставки {{bet}}.</p>
+     Суммы указаны для текущей ставки {{bet}}. В основной игре <b>любой выигрыш не меньше ставки</b>.</p>
+
+  <h2>Огненный вайлд</h2>
+  <div class="card nest">
+    <div class="row"><img src="{{asset:symbols/wild.webp}}" alt="">
+      <div>{{symbol:wild}} заменяет любой символ, кроме Яйца, и может нести множитель <b>×2, ×3 или ×10</b>. Если в выигрышной линии несколько множителей, они <b>перемножаются</b>: ×3 и ×10 дают ×30.<br><b>4 × {{pay:wild:4}}<br>3 × {{pay:wild:3}}</b></div></div>
+    <p>Наибольший выигрыш за один спин вместе с фриспинами: <b>5000× ставки</b>. Когда он достигнут, фриспины заканчиваются.</p>
+  </div>
 
   <h2>Гнездо дракона</h2>
   <div class="card nest">
@@ -53,41 +60,44 @@
       <div><b style="color:var(--gold);font-size:18px">{{symbol:egg}} — СКАТТЕР</b><br>Даёт <b>от 1 до 5 фриспинов</b>.</div></div>
     <p>3 и более Яиц в любом месте запускают фриспины <b>«Гнездо дракона»</b>. Из каждого Яйца вылупляется дракончик и приносит случайное число фриспинов: <b>1, 2, 3, 4 или 5</b>, каждое с равным шансом. Фриспины всех Яиц складываются. Пример: 2 + 5 + 3 = 10 фриспинов.</p>
     <ol>
-      <li>Наступает ночь, и гнездо открывается: на его барабанах сокровища, {{symbol:wild}} и Яйца, без букв и цифр.</li>
-      <li>Каждый выпавший {{symbol:wild}} <b>прилипает</b> до конца игры и заменяет любое сокровище. Сам по себе он ничего не платит и фриспинов не добавляет.</li>
+      <li>Наступает ночь, и гнездо открывается: на его барабанах сокровища, {{symbol:wild}} и Яйца, без букв.</li>
+      <li>До первого фриспина дракон <b>выжигает один {{symbol:wild}}</b> в случайной клетке. Каждый {{symbol:wild}} <b>прилипает</b> до конца фриспинов вместе со своим множителем.</li>
       <li>Из каждого Яйца, выпавшего на фриспинах, тоже вылупляется дракончик и добавляет ещё <b>от 1 до 5 фриспинов</b>. Здесь хватает и одного Яйца.</li>
       <li>Выигрыши по линиям платят на каждом фриспине; когда фриспины заканчиваются, выплачивается <b>общий выигрыш</b> гнезда.</li>
+      <li>Гнездо <b>всегда приносит не меньше 15× ставки</b>.</li>
     </ol>
   </div>
 
   <h2>Дыхание дракона</h2>
   <div class="card nest">
     <div class="row"><img src="{{asset:symbols/wild.webp}}" alt="">
-      <div>В основной игре дракон в любой момент может дохнуть огнём на барабаны: <b>от 2 до 5 букв</b> превращаются в {{symbol:wild}}, который заменяет любую букву. Такой спин <b>всегда приносит не меньше ставки</b>. На спинах, которые запускают фриспины, дракон огнём не дышит.</div></div>
+      <div>В основной игре дракон в любой момент может дохнуть огнём на барабаны: <b>2 или 3 буквы</b> превращаются в {{symbol:wild}}. При <b>великом дыхании</b> сгорают сразу <b>8 букв</b>. Такой спин <b>всегда приносит не меньше ставки</b>. На спинах, которые запускают фриспины, дракон огнём не дышит.</div></div>
   </div>
 
   <h2>Покупка бонуса</h2>
   <div class="card nest">
     <div class="row"><img src="{{asset:ui/buy.webp}}" alt="" style="width:72px">
-      <div>Кнопка с <b>корзиной</b> (справа внизу) сразу запускает <b>«Гнездо дракона»</b> за <b>{{buyCost}}</b> — 47× текущей ставки. На купленном спине всегда выпадает 3 и более Яиц, фриспины считаются и играются как обычно.</div></div>
+      <div>Кнопка с <b>корзиной</b> (справа внизу) сразу запускает <b>«Гнездо дракона»</b> за <b>{{buyCost}}</b> — 43× текущей ставки. На купленном спине всегда выпадает 3 и более Яиц, фриспины считаются и играются как обычно.</div></div>
+  </div>
+
+  <h2>Сокровища — везде</h2>
+  <div class="grid">
+    <div class="card sym"><div class="n">{{symbol:chest}}</div><img src="{{asset:symbols/chest.webp}}" alt=""><div class="p">4 × {{pay:chest:4}}<br>3 × {{pay:chest:3}}</div></div>
+    <div class="card sym"><div class="n">{{symbol:gold}}</div><img src="{{asset:symbols/gold.webp}}" alt=""><div class="p">4 × {{pay:gold:4}}<br>3 × {{pay:gold:3}}</div></div>
   </div>
 
   <h2>Сокровища — только во фриспинах</h2>
   <div class="grid">
-    <div class="card sym"><div class="n">{{symbol:chest}}</div><img src="{{asset:symbols/chest.webp}}" alt=""><div class="p">4 × {{pay:chest:4}}<br>3 × {{pay:chest:3}}</div></div>
-    <div class="card sym"><div class="n">{{symbol:gold}}</div><img src="{{asset:symbols/gold.webp}}" alt=""><div class="p">4 × {{pay:gold:4}}<br>3 × {{pay:gold:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:crystal}}</div><img src="{{asset:symbols/crystal.webp}}" alt=""><div class="p">4 × {{pay:crystal:4}}<br>3 × {{pay:crystal:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:goblet}}</div><img src="{{asset:symbols/goblet.webp}}" alt=""><div class="p">4 × {{pay:goblet:4}}<br>3 × {{pay:goblet:3}}</div></div>
   </div>
 
-  <h2>Буквы и цифры — только в основной игре</h2>
+  <h2>Буквы — только в основной игре</h2>
   <div class="grid">
     <div class="card sym"><div class="n">{{symbol:A}}</div><img src="{{asset:symbols/A.webp}}" alt=""><div class="p">4 × {{pay:A:4}}<br>3 × {{pay:A:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:K}}</div><img src="{{asset:symbols/K.webp}}" alt=""><div class="p">4 × {{pay:K:4}}<br>3 × {{pay:K:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:Q}}</div><img src="{{asset:symbols/Q.webp}}" alt=""><div class="p">4 × {{pay:Q:4}}<br>3 × {{pay:Q:3}}</div></div>
     <div class="card sym"><div class="n">{{symbol:J}}</div><img src="{{asset:symbols/J.webp}}" alt=""><div class="p">4 × {{pay:J:4}}<br>3 × {{pay:J:3}}</div></div>
-    <div class="card sym"><div class="n">{{symbol:10}}</div><img src="{{asset:symbols/10.webp}}" alt=""><div class="p">4 × {{pay:10:4}}<br>3 × {{pay:10:3}}</div></div>
-    <div class="card sym"><div class="n">{{symbol:9}}</div><img src="{{asset:symbols/9.webp}}" alt=""><div class="p">4 × {{pay:9:4}}<br>3 × {{pay:9:3}}</div></div>
   </div>
 
   <h2>Выигрышные линии ({{lines}})</h2>
