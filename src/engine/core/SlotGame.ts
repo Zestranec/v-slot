@@ -90,6 +90,7 @@ export class SlotGame {
       hud: view.hud,
       isButtonHeld: () => this.input.buttonHeld,
       setBalance: (b) => { this.wallet.balance = b; },
+      isRolling: () => this.loop.rolling,
       showStopButton: () => view.spinButton.setStopMode(true),
       hideStopButton: () => view.spinButton.setStopMode(false),
       disableBetButtons: () => this.updateBetControls(false),
@@ -116,7 +117,7 @@ export class SlotGame {
     this.input = new GameInput(canvas, cfg.canvas.width, view.spinButton, {
       // SPIN during a BIG+ win box show skips it instead
       onSpin: () => { if (!winBox.skip()) this.loop.onSpinPressed(); },
-      onStop: () => { if (!winBox.skip()) this.reels.forceStop(); },
+      onStop: () => { if (!winBox.skip()) this.loop.onStopPressed(); },
       canInteract: () => !this.paytable.isOpen && !this.buyDialog.isOpen,
     });
 

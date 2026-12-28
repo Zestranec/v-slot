@@ -89,7 +89,7 @@ export class DragonGame {
     this.input = new GameInput(stage.canvas, config.canvas.width, controls.spinButton, {
       // SPIN during a BIG+ win show skips it instead
       onSpin: () => { if (!winBox.skip()) this.loop.onSpinPressed(); },
-      onStop: () => { if (!winBox.skip()) reels.forceStop(); },
+      onStop: () => { if (!winBox.skip()) this.loop.onStopPressed(); },
       canInteract: () => !this.paytable.isOpen && !this.buyDialog.isOpen,
     });
     this.loop = new SpinLoop(config, this.wallet, controls, winBox, reels, () => this.pipeline,
@@ -106,6 +106,7 @@ export class DragonGame {
       cfg: config, slotMath: this.math, reelController: reels, winCelebration: this.celebration, winBox, hud: controls.hud,
       isButtonHeld: () => this.input.buttonHeld,
       setBalance: (b) => { wallet.balance = b; },
+      isRolling: () => this.loop.rolling,
       showStopButton: () => controls.spinButton.setStopMode(true),
       hideStopButton: () => controls.spinButton.setStopMode(false),
       disableBetButtons: () => this.updateBetControls(false),

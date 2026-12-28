@@ -34,6 +34,9 @@ export class Reel implements ReelView {
 
   private readonly bufferCount: number;
   private phaseFrame = 0;
+  /** Share of the bounce + settle length (turbo / quick spins and STOP: cfg.timing.fastLandFactor). */
+  private landFactor = 1;
+  private readonly fastLand: number;
   private onStopCallback: (() => void) | null = null;
 
   private totalScrolled = 0;
@@ -43,6 +46,7 @@ export class Reel implements ReelView {
 
   constructor(cfg: SlotConfig, factory: SymbolFactory, private pickBlur: () => SymbolId) {
     this.spinConfig = cfg.spin;
+    this.fastLand = cfg.timing.fastLandFactor;
     this.rows = cfg.grid.rows;
     this.cell = cfg.cellHeight;
     this.bufferCount = this.rows + 2;
@@ -70,6 +74,7 @@ export class Reel implements ReelView {
     this.onStopCallback = onStop;
     this.state = skipBounceUp ? ReelState.Spinning : ReelState.BounceUp;
     this.maxSpeed = this.spinConfig.spinSpeed * (skipBounceUp ? this.spinConfig.turboSpeedMultiplier : 1);
+    this.landFactor = skipBounceUp ? this.fastLand : 1;
     this.speed = skipBounceUp ? this.maxSpeed : 0;
     this.totalScrolled = 0;
     this.targetPlaced = 0;
@@ -126,7 +131,7 @@ export class Reel implements ReelView {
       case ReelState.BounceDown: {
         this.phaseFrame += dt;
         const cfg = this.spinConfig.bounceDown;
-        const progress = Math.min(this.phaseFrame / cfg.duration, 1);
+        const progress = Math.min(this.phaseFrame / (cfg.duration * this.landFactor), 1);
         const bounceAmount = cfg.amount * this.cell;
         const decay = Math.pow(1 - progress, 2);
         const wave = Math.sin(progress * Math.PI);
@@ -142,7 +147,7 @@ export class Reel implements ReelView {
 
       case ReelState.Settling: {
         this.phaseFrame += dt;
-        const progress = Math.min(this.phaseFrame / this.spinConfig.settle.duration, 1);
+        const progress = Math.min(this.phaseFrame / (this.spinConfig.settle.duration * this.landFactor), 1);
         const ease = 1 - Math.pow(1 - progress, 3);
 
         if (progress >= 1) {
@@ -178,6 +183,7 @@ export class Reel implements ReelView {
    */
   forceStop(frames: number): void {
     if (!this.isSpinning) return;
+    this.landFactor = this.fastLand;
     if (this.state === ReelState.BounceUp) {
       this.symbolContainer.y = 0;
       for (const sym of this.symbols) sym.alpha = this.spinConfig.blurAlpha;

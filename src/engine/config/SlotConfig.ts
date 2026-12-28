@@ -58,6 +58,11 @@ export interface RawSlotConfig {
     /** Turbo: celebration banner shown statically this long, ms. */
     turboBannerMs?: number;
     autoplayPause?: number;
+    /** Autoplay with the TURBO toggle on: pause after a winning (under BIG) / losing spin, ms. */
+    quickWinPause?: number;
+    quickPause?: number;
+    /** Turbo / quick spins and STOP: share of bounceDown + settle played. */
+    fastLandFactor?: number;
   };
   /** Bonus-feature playback (sticky respins). All optional, ms unless noted. */
   feature?: {
@@ -192,6 +197,9 @@ export function resolveConfig(raw: RawSlotConfig): SlotConfig {
       turboBannerMs: s.turboBannerMs ?? TIMING_DEFAULTS.turboBannerMs,
       autoplayWinPauseMs: s.autoplayWinPause ?? TIMING_DEFAULTS.autoplayWinPauseMs,
       autoplayPauseMs: s.autoplayPause ?? TIMING_DEFAULTS.autoplayPauseMs,
+      quickWinPauseMs: s.quickWinPause ?? TIMING_DEFAULTS.quickWinPauseMs,
+      quickPauseMs: s.quickPause ?? TIMING_DEFAULTS.quickPauseMs,
+      fastLandFactor: s.fastLandFactor ?? TIMING_DEFAULTS.fastLandFactor,
     },
     featureTiming: { ...FEATURE_TIMING_DEFAULTS, ...raw.feature },
     winBox: { ...WINBOX_DEFAULTS, ...raw.winBox },

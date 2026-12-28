@@ -4,6 +4,7 @@ import type { LoopViewPort, ReelsPort, WinBoxPort } from './ports';
 import { t } from '../i18n/I18n';
 import { gameEvents } from './GameEvents';
 import type { Wallet } from './Wallet';
+import { getWinCategory } from '../ui/winCategory';
 
 const delay = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
@@ -30,6 +31,8 @@ export class SpinLoop {
 
   get active(): boolean { return this.running; }
   get autoplay(): boolean { return this._autoplay; }
+  /** Autoplay with the TURBO toggle on: spins follow each other almost without a pause. */
+  get rolling(): boolean { return this._autoplay && this._quick; }
 
   setAutoplay(on: boolean): void {
     this._autoplay = on;
@@ -48,6 +51,20 @@ export class SpinLoop {
   onSpinPressed(): void {
     if (this._autoplay) this.setAutoplay(false);
     else void this.run();
+  }
+
+  /** STOP pressed. While rolling the button never turns back into SPIN, so STOP ends autoplay too. */
+  onStopPressed(): void {
+    if (this.rolling) this.setAutoplay(false);
+    this.reels.forceStop();
+  }
+
+  /** Autoplay: time to look at the result before the next spin. */
+  private pauseAfter(ctx: SpinContext): number {
+    const { autoplayWinPauseMs, autoplayPauseMs, quickWinPauseMs, quickPauseMs } = this.cfg.timing;
+    const won = ctx.winAmount > 0;
+    if (!this._quick || (won && getWinCategory(this.cfg, ctx.winAmount, ctx.totalBet))) return won ? autoplayWinPauseMs : autoplayPauseMs;
+    return won ? quickWinPauseMs : quickPauseMs;
   }
 
   /** Bought feature: one spin at the feature price (config.buyFeature) that triggers the feature. */
@@ -86,7 +103,7 @@ export class SpinLoop {
       if (buy) break;
       isTurbo = ctx.turbo && this.isButtonHeld();
       if (!isTurbo && this._autoplay) {
-        await delay(lastWon ? this.cfg.timing.autoplayWinPauseMs : this.cfg.timing.autoplayPauseMs);
+        await delay(this.pauseAfter(ctx));
       }
     } while ((isTurbo || this._autoplay) && wallet.canAffordSpin);
 

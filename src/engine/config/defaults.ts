@@ -12,6 +12,11 @@ export const TIMING_DEFAULTS = {
   /** Autoplay pause after a winning / losing spin. */
   autoplayWinPauseMs: 1600,
   autoplayPauseMs: 250,
+  /** The same with the TURBO toggle on; a BIG+ win keeps autoplayWinPauseMs. */
+  quickWinPauseMs: 450,
+  quickPauseMs: 30,
+  /** Turbo / quick spins and STOP: the landing bounce + settle take this share of their normal length. */
+  fastLandFactor: 0.4,
 };
 
 export const FEATURE_TIMING_DEFAULTS = {

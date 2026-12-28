@@ -28,6 +28,8 @@ export class Reel3D {
   private placed = 0;
   private targets: string[] | null = null;
   private onStop: (() => void) | null = null;
+  /** Share of the bounce + settle length (fast spins and STOP: cfg.timing.fastLandFactor). */
+  private land = 1;
   private entry = { from: 0, frames: 1, delay: 0 };
 
   constructor(index: number, private pickBlur: () => string) {
@@ -51,6 +53,7 @@ export class Reel3D {
     this.onStop = onStop;
     this.state = fast ? 'spinning' : 'bounceUp';
     this.maxSpeed = S.spinSpeed * (fast ? S.turboSpeedMultiplier : 1);
+    this.land = fast ? config.timing.fastLandFactor : 1;
     this.speed = fast ? this.maxSpeed : 0;
     this.scrolled = this.placed = this.frame = 0;
     this.blurDistance = screens * ROWS * CELL;
@@ -73,6 +76,7 @@ export class Reel3D {
   /** Slam stop: land in exactly `frames` frames (same for every reel). */
   forceStop(frames: number): void {
     if (!this.isSpinning) return;
+    this.land = config.timing.fastLandFactor;
     if (this.state === 'bounceUp') this.startBlur();
     if (this.scrolled < this.blurDistance) {
       this.blurDistance = this.scrolled;
@@ -114,13 +118,13 @@ export class Reel3D {
       this.state = 'bounceDown';
       this.frame = 0;
     } else if (this.state === 'bounceDown') {
-      const p = Math.min(this.frame / S.bounceDown.duration, 1);
+      const p = Math.min(this.frame / (S.bounceDown.duration * this.land), 1);
       this.offset = Math.sin(p * Math.PI) * (1 - p) ** 2 * S.bounceDown.amount * CELL;
       if (p < 1) return;
       this.offset = 0;
       this.state = 'settling';
       this.frame = 0;
-    } else if (this.state === 'settling' && this.frame >= S.settle.duration) {
+    } else if (this.state === 'settling' && this.frame >= S.settle.duration * this.land) {
       this.state = 'idle';
       const cb = this.onStop;
       this.onStop = null;

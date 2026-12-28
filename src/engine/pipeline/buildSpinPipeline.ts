@@ -18,6 +18,8 @@ export interface PipelineDeps {
   winBox: WinBoxPort;
   hud: Hud;
   isButtonHeld(): boolean;
+  /** Autoplay + TURBO toggle: the next spin follows at once (no idle text, no SPIN button in between). */
+  isRolling(): boolean;
   setBalance(b: number): void;
   showStopButton(): void;
   hideStopButton(): void;
@@ -165,7 +167,7 @@ export function buildSpinPipeline(deps: PipelineDeps): SpinPipeline {
         // drop mode already ran the amount up tumble by tumble
         else if (cfg.dropTiming) winBox.showWin(ctx.winAmount);
         else void winBox.countUp(ctx.winAmount, ctx.totalBet);
-      } else if (!ctx.turbo) {
+      } else if (!ctx.turbo && !deps.isRolling()) {
         winBox.setStatus(t('status.idle'));
       }
     },
@@ -176,7 +178,7 @@ export function buildSpinPipeline(deps: PipelineDeps): SpinPipeline {
     execute: (ctx) => {
       // line wins of the base grid only (a feature-only win has none to show)
       if (!ctx.result || ctx.winAmount <= 0 || ctx.result.wins.length === 0) return;
-      if (ctx.turbo) {
+      if (ctx.turbo || deps.isRolling()) {
         reelController.showWinsTurbo(ctx.result);
       } else {
         reelController.showWins(ctx.result, spinConfig.winAllDelay);
@@ -221,7 +223,7 @@ export function buildSpinPipeline(deps: PipelineDeps): SpinPipeline {
   pipeline.add('post', {
     name: 'enableControls',
     execute: (ctx) => {
-      if (ctx.turbo) return;
+      if (ctx.turbo || deps.isRolling()) return;
       deps.hideStopButton();
       deps.enableControls();
     },
