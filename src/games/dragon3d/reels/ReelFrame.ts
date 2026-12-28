@@ -7,6 +7,8 @@ import { Portal } from './Portal';
 
 const X = config.reelOffsetX, Y = config.reelOffsetY!, W = config.reelAreaWidth - config.symbol.gap, H = config.reelAreaHeight - config.symbol.gap;
 const { z: Z, y: TOP, light } = scene3d.frame;
+/** The dark wall behind the reels. */
+const WELL_Z = -58;
 
 /** The painted dragon frame as relief (it catches the light of the fire) over its own shadow, drum separators and the dark well behind the reels, or the hole the dragon leaves in it. */
 export class ReelFrame {
@@ -25,8 +27,12 @@ export class ReelFrame {
   /** The wall and the drum separators are smashed: the lair burns behind. */
   smash(): void {
     this.hole = this.holeGoal = 1;
+    this.portal.depth = scene3d.portal.depth;
     this.portal.flash();
   }
+
+  /** The dragon is out of the hole: from now on it flies behind the wall, never seen through it. */
+  seal(): void { this.portal.depth = -WELL_Z; }
 
   /** The fire in the hole dies down; then the wall is back. */
   mend(): void { this.holeGoal = 0; }
@@ -46,7 +52,7 @@ export class ReelFrame {
 
 function buildFrame(g: Group): { back: Mesh; bars: Mesh } {
   const back = new Mesh(new PlaneGeometry(W + 10, H + 10), new MeshStandardMaterial({ color: 0x0b0409, roughness: 0.9 }));
-  back.position.set(X + W / 2, -(Y + H / 2), -58);
+  back.position.set(X + W / 2, -(Y + H / 2), WELL_Z);
 
   const map = artTexture('frame');
   const img = map.image as HTMLImageElement;

@@ -1,10 +1,11 @@
 import {
-  AnimationMixer, Group, LoopOnce, type AnimationAction, type AnimationClip, type Bone, type Mesh, type MeshStandardMaterial, type Object3D,
+  AnimationMixer, Group, LoopOnce, type AnimationAction, type AnimationClip, type Bone, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
   Vector3,
 } from 'three';
 import { scene3d } from '../config';
 import { aimChain } from './aim';
 import type { Pose } from './flight';
+import { liftHead, towardsPlayer } from './headLift';
 import type { FireBreath, JetShape } from './FireBreath';
 
 type Clip = 'idle' | 'roar' | 'fly';
@@ -38,6 +39,8 @@ export class Dragon {
   private drop = 0;
   /** Free flight: overrides the perch behind the frame. */
   private pose: Pose | null = null;
+  /** Head and neck are drawn over the reels while the dragon sits on its perch, px. */
+  private lift: { value: number };
 
   constructor(gltf: { scene: Object3D; animations: AnimationClip[] }, private fire: FireBreath) {
     const d = scene3d.dragon;
@@ -50,14 +53,15 @@ export class Dragon {
     this.head = bone('head1');
     this.jaw = bone('ago1');
     this.chain = [{ bone: bone('neck1'), share: 0.22 }, { bone: bone('neck2'), share: 0.35 }, { bone: this.head, share: 0.85 }];
-    let skin: MeshStandardMaterial | undefined;
+    let body: SkinnedMesh | undefined;
     gltf.scene.traverse((o) => {
       const m = o as Mesh;
       if (!m.isMesh) return;
       m.frustumCulled = false;
-      skin = m.material as MeshStandardMaterial;
+      body = m as SkinnedMesh;
     });
-    this.skin = skin!;
+    this.skin = body!.material as MeshStandardMaterial;
+    this.lift = liftHead(body!, new Map(this.chain.map(({ bone: b }, i) => [b, [0.3, 0.7, 1][i]])));
     this.skin.envMapIntensity = 0.55;
     this.group.add(gltf.scene);
     this.group.scale.setScalar(d.scale);
@@ -135,6 +139,7 @@ export class Dragon {
     this.group.position.set(x, -y, z);
     this.group.rotation.set(pitch, yaw, 0);
     this.group.scale.setScalar(scale);
+    this.lift.value += ((this.pose ? 0 : d.headLift) - this.lift.value) * Math.min(1, dt * 0.2);
     aimChain(this.chain, this.look, this.aim);
 
     const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : this.pose ? 0.75 : 0.12 + 0.1 * Math.sin(this.time * 1.7);
@@ -153,9 +158,9 @@ export class Dragon {
     this.look.y += Math.sin(t * 0.93) * 0.5;
   }
 
-  /** World position of the open mouth. */
+  /** Where the open mouth is seen (with the lift): the fire starts there. */
   mouth(): Vector3 {
     const [x, y, z] = scene3d.dragon.mouth;
-    return this.head.localToWorld(this.mouthAt.set(x, y, z));
+    return towardsPlayer(this.head.localToWorld(this.mouthAt.set(x, y, z)), this.lift.value);
   }
 }

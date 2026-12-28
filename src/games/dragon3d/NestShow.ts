@@ -35,7 +35,7 @@ export class NestShow {
   constructor(private p: NestShowParts) {}
 
   async intro(spins: number, grid: string[][], fast: boolean): Promise<void> {
-    const { reels, world, director, fire, text } = this.p;
+    const { reels, frame, world, director, fire, text } = this.p;
     const k = this.pace(fast);
     world.setNight(true);
     await director.fly('hide', S.hideMs * k, this.time);
@@ -49,7 +49,10 @@ export class NestShow {
     }
     this.shatter.explode(reels.field);
     this.smash();
-    const out = director.fly('burst', S.burstMs * k, this.time).then(() => director.fly('return', S.returnMs * k, this.time));
+    const out = director.fly('burst', S.burstMs * k, this.time).then(() => {
+      frame.seal();
+      return director.fly('return', S.returnMs * k, this.time);
+    });
     await this.time.run(S.burstMs * 0.62 * k);
     const word = t('feature.spins', { n: spins });
     await Promise.all([out, text.show([
@@ -60,15 +63,16 @@ export class NestShow {
   }
 
   async outro(total: number, baseGrid: string[][], fast: boolean): Promise<void> {
-    const { reels, world, director, fire, text } = this.p;
+    const { reels, frame, world, director, fire, text } = this.p;
     const k = this.pace(fast);
     const dive = director.fly('dive', S.diveMs * k, this.time);
-    await this.time.run(S.diveMs * 0.5 * k);
+    await this.time.run(S.diveMs * S.diveHit * k);
     reels.douse();
     this.shatter.implode(reels.field, S.diveMs * 0.75 * k);
     this.smash();
     await Promise.all([dive, this.time.run(S.diveMs * 0.75 * k)]);
     director.hidden = true;
+    frame.seal();
     reels.clearSticky();
     const money = (p: number) => formatMoney(config, Math.round(total * p));
     await text.show([{ kind: 'title', text: t('feature.total'), y: -48 }, { kind: 'money', text: money(0), y: 46 }],

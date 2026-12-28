@@ -2,8 +2,6 @@ import { Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { config, scene3d } from '../config';
 import { NOISE } from '../gl/noise';
 
-const D = scene3d.portal.depth;
-const K = (scene3d.cameraDistance + D) / scene3d.cameraDistance;
 const W = config.reelAreaWidth + 8, H = config.reelAreaHeight + 8;
 
 /** The burning lair behind the broken reel field; seen from the player's eye it exactly fills the window of the frame. */
@@ -12,7 +10,7 @@ export class Portal {
   private uniforms = { uTime: { value: 0 }, uOpen: { value: 0 }, uFlash: { value: 0 } };
 
   constructor() {
-    this.mesh = new Mesh(new PlaneGeometry(W * K, H * K), new ShaderMaterial({
+    this.mesh = new Mesh(new PlaneGeometry(W, H), new ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
@@ -34,10 +32,17 @@ export class Portal {
           gl_FragColor = vec4(mix(vec3(0.03, 0.012, 0.024), col, uOpen), 1.0);
         }`,
     }));
+    this.depth = scene3d.portal.depth;
+    this.mesh.visible = false;
+  }
+
+  /** How far behind the frame the back of the lair is, px; it looks the same at any depth, only what is behind it is hidden. */
+  set depth(d: number) {
+    const k = (scene3d.cameraDistance + d) / scene3d.cameraDistance;
     const cx = config.canvas.width / 2, cy = -config.canvas.height / 2;
     const x = config.reelOffsetX + config.reelAreaWidth / 2 - 1, y = -(config.reelOffsetY! + config.reelAreaHeight / 2) + 1;
-    this.mesh.position.set(cx + (x - cx) * K, cy + (y - cy) * K, -D);
-    this.mesh.visible = false;
+    this.mesh.position.set(cx + (x - cx) * k, cy + (y - cy) * k, -d);
+    this.mesh.scale.setScalar(k);
   }
 
   /** 0 = plain dark wall, 1 = burning. */
