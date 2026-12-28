@@ -7,9 +7,9 @@ import { DragonGame } from './DragonGame';
 /** Dragon Hoard 3D renders itself with three.js, on the engine's Pixi-free core. */
 const dragon: StandaloneGame = {
   config,
-  async launch() {
+  async launch(onProgress) {
     const stage = new Stage();
-    await loadAssets(Math.min(4, stage.renderer.capabilities.getMaxAnisotropy()));
+    await loadAssets(Math.min(4, stage.renderer.capabilities.getMaxAnisotropy()), onProgress);
     new DragonGame(stage).start();
   },
 };

@@ -3,6 +3,7 @@
   "status.spin": "Good luck!",
   "status.noBalance": "Not enough balance",
   "status.loadFailed": "Failed to load the game",
+  "status.retry": "Try again",
   "win.line": "LINE {line}: {count}× {symbol} — {amount}",
   "celebration.big": "BIG",
   "celebration.huge": "HUGE",

@@ -43,12 +43,15 @@ Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer 
 ## Performance
 Instanced coins / fire, GPU-only particle motion, an invisible depth card stops the background shaders behind the reels, resolution ≤ 2× and lowered in steps when frames take longer than `scene3d.slowFrameMs` (`?force=quality` in dev keeps it).
 
+## Loading
+The engine loading screen (`index.html` + `engine/ui/loadingScreen.ts`) shows the egg (`manifest.loadingArt`) filling with colour; `assets.ts` reports the progress, shares of the bar in `scene3d.loadWeights`.
+
 ## Math — two profiles
-`config.ts` picks the profile from `detectPlayMode()`: **demo** (default) or **real** (`?mode=real`). Authored inputs live in `config.json` (real at top level, demo overrides in `demo`); generated strips in `strips.json` (`npm run dragon3d:reels`, never edit by hand). `{{rtp}}` in the paytable shows the active profile.
+**The demo is honest: it plays with the real odds** (same strips, same RTP as `?mode=real`). Only `?mode=show` (`detectShowcase()`, for presentations) uses the generous **show** profile. Authored inputs live in `config.json` (real at top level, overrides in `show`); generated strips in `strips.json` (`npm run dragon3d:reels`, never edit by hand). `{{rtp}}` in the paytable shows the active profile.
 
 **Every paytable combination must be able to land** (CLAUDE.md Hard Rule 9): letters × 3 / × 4 on the base strips, treasures × 3 / × 4 on the nest strips, in both profiles (the paytable says where each group lives). `dragon3d:reels` refuses to write strips that break it; `tests/games/dragon3d.test.ts` checks it with `missingCombosOnStrips`.
 
-| | real | demo |
+| | real (= demo) | show |
 |---|---|---|
 | Base-game RTP (exact) | 63.84% | 59.93% |
 | Eggs per base reel | 2·3·2·2 of ~88 | 4·4·4·4 of 90 |
@@ -58,7 +61,7 @@ Instanced coins / fire, GPU-only particle motion, an invisible depth card stops 
 | Feature win (× bet): median / mean | 28 / 44.8 | 47 / 74.7 |
 | Features with a MAX banner (≥100× bet) | ≈9% | ≈23% |
 | Feature RTP | ≈32.5% | ≈321% |
-| **Total RTP** (`rtp` / `demo.rtp`) | **≈96.3%** | **≈381%** |
+| **Total RTP** (`rtp` / `show.rtp`) | **≈96.3%** | **≈381%** |
 
 - **Base reels: letters / numbers (A K Q J 10 9, `respin.letters`) and eggs only. Nest (free-spin) reels: treasures (chest, gold, crystal, goblet), wilds and rare eggs — no letters.** Line pays (× line bet) 3/4: chest 70/340, gold 28/90, crystal 12/34, goblet 6/16; A 40/200, K 30/120, Q 22/90, J 16/55, 10 11/38, 9 8/28. Few symbols on the nest reels = many line hits, so the treasures pay little each and wilds are very rare: one more wild per reel multiplies the feature win.
 - **Dragon's Nest** (`respin`, `math/DragonMath.ts`): 3+ eggs anywhere (`respin.trigger`). Every triggering egg hatches `respin.hatch.min`…`max` = **1–5 free spins, each number equally likely**, drawn by the math (`FeatureRound.triggerSpins`, same order as `trigger`); their sum = `initialRespins`. The eggs do not stay; the nest starts empty. Every egg that lands during the free spins hatches the same way, one is enough (`FeatureStep.retrigger`, counted in `respinsLeft`). Every WILD that lands (`respin.sticky`) sticks to the end and substitutes on lines; it adds **no** free spins. The round ends when the spins run out or all 20 cells hold wilds. Line wins pay on every free spin; **wilds pay nothing on their own**.
@@ -69,9 +72,9 @@ Instanced coins / fire, GPU-only particle motion, an invisible depth card stops 
   - Out: the dragon dives through the field into the depth, the symbols are dragged along → "TOTAL WIN" + counting amount (`feature.total`) → dawn, the base reels come down with the triggering screen, the dragon climbs back up.
   - The words stay `featureTiming.introMs` / `outroMs`; a tap shows the final amount, the next one closes. Turbo / quick shorten everything (`fastFactor`, not below `show.minFast`).
 - **BIG … MAX wins** (`creature/VictoryFlight`, numbers in `scene3d.victory`): the dragon leaves the frame and circles around the words, breathing fire at every new tier, then flies home. For the circles its body and the fire move to the `over` scene, where the words are depth-tested (z = 0) — it passes behind them up high and in front of them down low; the dimming lives in its own `dim` scene below. Quick spins: the flying words stay long enough for a circle; the 0.5 s turbo banner only gets a sweep of fire. Whoever starts a flight takes the dragon over (`DragonDirector.take`), so the nest can interrupt it.
-- **Feature buy** (`buyFeature.cost`, demo: `demo.buyFeature`): **47× bet** in both profiles (also written in the paytables). `DragonMath.spin({ buyFeature: true })` redraws base spins until 3+ eggs land: trigger spin (≈0.4× bet) + nest (≈44.8×) → **buy RTP ≈96%** real, ≈160% demo (`npm run dragon3d:sim` prints the "Feature buy" line).
+- **Feature buy** (`buyFeature.cost`, showcase: `show.buyFeature`): **47× bet** in both profiles (also written in the paytables). `DragonMath.spin({ buyFeature: true })` redraws base spins until 3+ eggs land: trigger spin (≈0.4× bet) + nest (≈44.8×) → **buy RTP ≈96%** real, ≈160% show (`npm run dragon3d:sim` prints the "Feature buy" line).
 - `build-reels.mjs` enforces: only letters + eggs on base strips, only treasures + wilds + eggs on nest strips. Strips are drawn constructively (seeded, no identical neighbours).
-- Retune: edit compositions → `npm run dragon3d:reels` (`-- --strips-only` skips the slow exact base report while only the nest changes) → `npm run dragon3d:sim -- real` and `-- demo` ("Exact trigger" line + exact base RTP; "Feature win dist" / "Feature banners" show how often features hit BIG…MAX) → update `rtp` / `demo.rtp`, the buy price and this table. `tests/games/dragon3d.test.ts` fails if MAX banners stop being rare.
+- Retune: edit compositions → `npm run dragon3d:reels` (`-- --strips-only` skips the slow exact base report while only the nest changes) → `npm run dragon3d:sim -- real` and `-- show` ("Exact trigger" line + exact base RTP; "Feature win dist" / "Feature banners" show how often features hit BIG…MAX) → update `rtp` / `show.rtp`, the buy price and this table. `tests/games/dragon3d.test.ts` fails if MAX banners stop being rare.
 - QA: `npm run dev`, `?game=dragon&force=feature` — every spin triggers the nest (dev builds only).
 
 ## Story
@@ -89,8 +92,8 @@ Buttons are painted layers (`ui/Button3D`: base, lit base, icon; sizes in `scene
 The egg grows a little and a glint runs across it as it lands (no turn); a new sticky wild does the same: `config.json → symbols[].landing` / `turboLanding` (`sweeps` = glints, `scale`, `flash`, `ms`; `hue` / `color` are not used in 3D).
 
 ## Anticipation
-`config.json → anticipation` (engine feature, see CLAUDE.md). Fires on 2 eggs already landed, from reel 3 (letters never pay HUGE+); `extraMs` / `speedBoost` / `veil` apply, the column burns (`FlameBorder`) and the dragon breathes on it. ≈4.7% of real spins (≈15% of those reach the nest), ≈13% in demo (≈33%). QA: `npm run dev`, `?game=dragon&force=anticipation`.
+`config.json → anticipation` (engine feature, see CLAUDE.md). Fires on 2 eggs already landed, from reel 3 (letters never pay HUGE+); `extraMs` / `speedBoost` / `veil` apply, the column burns (`FlameBorder`) and the dragon breathes on it. ≈4.7% of real spins (≈15% of those reach the nest), ≈13% in the showcase (≈33%). QA: `npm run dev`, `?game=dragon&force=anticipation`.
 
 ## Tests
-`tests/games/dragon3d.test.ts` (both profiles, seeded): letters + eggs only on base strips, treasures, wilds and eggs only in the nest; every combination can land; 3+ eggs, each worth 1–5 spins with equal frequency, the nest starts empty, no letter in nest steps, sticky wilds stay, every nest egg adds 1–5 spins and wilds none, wilds carry no value and totalWin = Σ line wins, a bought spin always triggers, same seed → same round; **distribution guard**: MAX-banner features < 13% (real) / < 30% (demo), median feature < 32× / < 50× bet.
+`tests/games/dragon3d.test.ts` (both profiles, seeded): letters + eggs only on base strips, treasures, wilds and eggs only in the nest; every combination can land; 3+ eggs, each worth 1–5 spins with equal frequency, the nest starts empty, no letter in nest steps, sticky wilds stay, every nest egg adds 1–5 spins and wilds none, wilds carry no value and totalWin = Σ line wins, a bought spin always triggers, same seed → same round; **distribution guard**: MAX-banner features < 13% (real) / < 30% (show), median feature < 32× / < 50× bet.
 `tests/games/dragon3d-aim.test.ts`: the neck chain really points the head at its target.

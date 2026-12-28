@@ -3,7 +3,7 @@
  * Runs the real game math (math/DragonMath.ts) in Node.
  *
  *   npm run dragon3d:sim                       (real profile, 5M spins + 200k forced features)
- *   npm run dragon3d:sim -- demo 2000000 100000 (demo profile, custom sample sizes)
+ *   npm run dragon3d:sim -- show 2000000 100000 (showcase profile, custom sample sizes)
  *
  * Feature RTP = trigger rate × mean feature win; the mean is measured on a
  * separate batch of forced features to keep its variance low.
@@ -17,7 +17,7 @@ import { computeAnticipation, resolveConfig, type RawSlotConfig } from '@/engine
 import { DragonMath } from '../math/DragonMath';
 import { buildProfile, type MathMode } from '../math/respinConfig';
 
-const MODE: MathMode = process.argv[2] === 'demo' ? 'demo' : 'real';
+const MODE: MathMode = process.argv[2] === 'show' ? 'show' : 'real';
 const nums = process.argv.slice(2).filter(a => /^\d+$/.test(a)).map(Number);
 const SPINS = nums[0] ?? 5_000_000;
 const FEATURES = nums[1] ?? 200_000;
@@ -99,7 +99,7 @@ console.log(`Anticipation     : ${pct(teases / SPINS)} of spins, ${pct(teasesWon
 console.log(`Respins / feature: ${(respins / FEATURES).toFixed(2)}   sticky / feature: ${(eggs / FEATURES).toFixed(2)}   eggs / feature: ${(hatched / FEATURES).toFixed(2)}`);
 console.log(`GRAND (full nest): 1 in ${grands ? (FEATURES / grands).toFixed(0) : '∞'} features`);
 console.log(`Jackpots / feature: ${Object.entries(tags).map(([k, v]) => `${k} ${(v / FEATURES).toFixed(4)}`).join(', ')}`);
-const buyCost = (MODE === 'demo' ? raw.demo.buyFeature : raw.buyFeature).cost;
+const buyCost = (MODE === 'show' ? raw.show.buyFeature : raw.buyFeature).cost;
 const buyMean = (buyBase + fWin) / FEATURES / LINES;
 console.log(`Feature buy      : mean ${buyMean.toFixed(2)} × bet (trigger spin ${(buyBase / FEATURES / LINES).toFixed(2)} + nest ${meanFeature.toFixed(2)}) → at ${buyCost} × bet: RTP ${pct(buyMean / buyCost)}  (cost for 96%: ${(buyMean / 0.96).toFixed(1)} × bet)`);
 featureWins.sort((a, b) => a - b);

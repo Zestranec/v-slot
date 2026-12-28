@@ -29,7 +29,7 @@ V-Slot is a multi-game slot platform: a shared **engine** (reels, spin pipeline,
 | `npm run dragon3d:art` | Cut the scenery (dragon painted out), depth map, reel frame and SPIN ring out of `src/games/dragon/art/source.png`; symbols, buttons and icons out of the painted sheets in `src/games/dragon3d/art/atlas/` (opencv-python-headless, scipy, numba) |
 | `npm run dragon3d:model` | Rebuild `dragon.glb` (repaint, glow map, compression) from `src/games/dragon3d/art/dragon-model.glb`; tool packages are listed in the script |
 
-Verification: `npm run check` + `npm test` always; `npm run qa` for anything visual. URL switches (see `engine/core/devFlags.ts`): `?force=feature,anticipation` and `?debug=pipeline` in dev builds, `?seed=<n>` for a reproducible math RNG (dev + demo), `?lang=`, `?mode=real`. In dev builds `window.__vslot` (`engine/core/qaHooks.ts`) exposes `spin()`, `openPaytable()`, `state()` and the event log for Playwright / agents.
+Verification: `npm run check` + `npm test` always; `npm run qa` for anything visual. URL switches (see `engine/core/devFlags.ts`): `?force=feature,anticipation` and `?debug=pipeline` in dev builds, `?seed=<n>` for a reproducible math RNG (dev + demo), `?lang=`, `?mode=real`, `?mode=show`. In dev builds `window.__vslot` (`engine/core/qaHooks.ts`) exposes `spin()`, `openPaytable()`, `state()` and the event log for Playwright / agents.
 
 ## Hard Rules
 
@@ -43,7 +43,7 @@ Verification: `npm run check` + `npm test` always; `npm run qa` for anything vis
 4. **Config-driven.** Game design numbers live in `src/games/<id>/config.json`; no magic numbers for math/timing in code.
 5. **Money is integer minor units** everywhere (`currency.decimals` says how many). Format only via `formatMoney(cfg, value)`.
 6. Changing math inputs requires regenerating derived data (`classic:screens`, `dragon:reels` → `strips.json`, never edited by hand) and updating `rtp` in the config and `GAME.md`.
-7. **Play modes:** the platform runs in `demo` unless `?mode=real`. A game may ship a separate demo math profile (`config.json → demo`: dragon RTP ≈411%, classic ≈400%); the paytable shows the active profile's RTP. Real-mode math must stay ≈96%.
+7. **Play modes:** the platform runs in `demo` unless `?mode=real`. A game may ship a separate demo math profile (`config.json → demo`: dragon RTP ≈411%, classic ≈400%); the paytable shows the active profile's RTP. Real-mode math must stay ≈96%. dragon3d has an honest demo (real odds); its generous profile needs `?mode=show` (`detectShowcase()`).
 8. **Randomness & numbers:** game outcomes use `random()` from `@/engine/math` (seedable), never `Math.random` (visual effects may). Engine fallback timings / feel values live only in `engine/config/defaults.ts` and are resolved into `cfg.timing`, `cfg.featureTiming`, `cfg.tease`.
 9. **Every paytable combination must be able to land — in every play profile.** Whatever the math draws from (precomputed screens / "seeds", reel strips, nest / bonus strips, demo and real alike), each paytable entry — every symbol × 3, × 4, × 5 (as many counts as the paytable lists) — must occur with probability > 0. A paytable that advertises a win the game can never produce is cheating. Generators enforce it and refuse to write data that breaks it (`classic:screens` → `screens.bin`, `dragon:reels` → `strips.json`); tests re-check every profile with the engine helpers `missingCombosInGrids` (screen pools) / `missingCombosOnStrips` (strips) from `@/engine/math` (`engine/math/combos.ts`). New games must add the same test; a profile may reweight outcomes, but never down to zero for a paytable combination.
 10. **Observe, don't couple:** audio, analytics, tutorials and tests subscribe to `gameEvents` (`engine/core/GameEvents.ts`) instead of hooking into engine classes.
@@ -89,6 +89,7 @@ src/
 │   ├── ui/                  WinCelebration, WinBox (+ WinTitle, winTicks plan), LineInfo (info line under the reels), HtmlPaytable + paytableTemplate ({{…}} placeholders), HomeButton, BuyFeatureDialog,
 │   │                        SpriteButton / SpriteSpinButton, skin (createSkin: anchors, scale, translated captions),
 │   │                        VideoBackdrop (muted autoplay video background + overlay; still picture if it cannot play)
+│   │                        loadingScreen (DOM, markup in index.html: progress, game picture, retry on failure; `manifest.loadingArt`)
 │   ├── audio/soundSettings.ts  Global sound on/off (localStorage); future audio must respect `muted` / `onChange`
 │   └── utils/               Money (formatMoney, assetUrl), Random (blur symbol picker)
 ├── games/
@@ -120,14 +121,14 @@ A game's `index.ts` default-exports:
 ```ts
 const game: GameDefinition = {
   config,                                  // resolveConfig(raw)
-  loadAssets?: () => Promise<void>,        // textures etc., before SlotGame is built
+  loadAssets?: (onProgress) => Promise<void>, // textures etc., before SlotGame is built
   createMath: () => MathModel,             // spin(): SpinResult; optional async load(); optional initialGrid() = first screen
   createSymbolRenderer: () => SymbolRenderer, // createView(id) → { display, setSymbol(id) }
   createView: (actions: GameActions) => GameView,
 };
 ```
 
-**Own renderer:** a game may instead export a `StandaloneGame` (`{ config, launch() }`): it builds its own scene on `'@/engine/headless'` and implements the ports of `core/ports.ts`; the router just calls `launch()` and Pixi is never loaded. Example: `games/dragon3d` (three.js, see its `GAME.md`). All other rules (events, i18n, config, math) stay the same.
+**Own renderer:** a game may instead export a `StandaloneGame` (`{ config, launch(onProgress) }`): it builds its own scene on `'@/engine/headless'` and implements the ports of `core/ports.ts`; the router just calls `launch()` and Pixi is never loaded. Example: `games/dragon3d` (three.js, see its `GAME.md`). All other rules (events, i18n, config, math) stay the same.
 
 `GameView` supplies `spinButton` (SpinControl with `hitTest`), `hud` (Hud: balance / bet values), `winBox` (WinBoxLayout: where the engine win box goes), `mountBelowReels` / `mountAboveReels`, `setBetControls`, optional `setAutoplay` / `setQuickSpin` / `update`. Views call back through `GameActions` (`changeBet`, `openPaytable`, `togglePaytable`, `toggleAutoplay`, `toggleQuickSpin`, `buyFeature`). The engine adds reels, celebration, the HTML paytable overlay, the home button (top-left) and the sound toggle (top-right) itself — games only set their positions in config and must keep those corners free. **Button sides (every game):** the info (paytable) button is always on the LEFT, the feature-buy button always on the RIGHT.
 

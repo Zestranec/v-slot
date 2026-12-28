@@ -7,7 +7,7 @@ export * from './math';
 export { SlotGame } from './core/SlotGame';
 export { fitCanvas, goToLobby } from './core/fitCanvas';
 export { createApp } from './core/createApp';
-export { detectPlayMode, type PlayMode } from './core/playMode';
+export { detectPlayMode, detectShowcase, type PlayMode } from './core/playMode';
 export { forced, debugging, applySeed } from './core/devFlags';
 export { gameEvents, type GameEventMap } from './core/GameEvents';
 export { SpriteButton } from './ui/SpriteButton';

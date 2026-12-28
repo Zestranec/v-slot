@@ -59,6 +59,7 @@
       "rise": [[200, 700, -420, 7, 0.4, 0]]
     },
     "reels": { "drumRadius": 620, "tileDepth": 9, "relief": 1.5, "selfLight": 0.72, "loserLight": 0.38, "stickyLift": 7, "flameLift": 130 },
+    "loadWeights": { "dragon": 70, "scene": 14, "sprites": 16 },
     "buttons": { "icon": { "round": 0.66, "step": 0.66, "hero": 0.66 }, "off": 0.38 }
   },
   "skin": {
@@ -180,7 +181,7 @@
     { "egg": 2, "A": 10, "K": 11, "Q": 13, "J": 15, "10": 17, "9": 20 },
     { "egg": 2, "A": 10, "K": 11, "Q": 13, "J": 15, "10": 17, "9": 20 }
   ],
-  "demo": {
+  "show": {
     "rtp": 3.81,
     "reelComposition": [
       { "egg": 4, "A": 10, "K": 11, "Q": 13, "J": 15, "10": 17, "9": 20 },

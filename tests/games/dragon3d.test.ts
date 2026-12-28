@@ -8,7 +8,7 @@ import { buildProfile, type MathMode } from '../../src/games/dragon3d/math/respi
 const cfg = resolveConfig(raw as unknown as RawSlotConfig);
 const LINES = cfg.paylines.length;
 
-describe.each<MathMode>(['real', 'demo'])('Dragon 3D math (%s profile)', (mode) => {
+describe.each<MathMode>(['real', 'show'])('Dragon 3D math (%s profile)', (mode) => {
   const profile = buildProfile(raw, strips, mode);
   const { scatter, hatch, letters, sticky, trigger } = profile.respin;
   const treasures = Object.keys(cfg.paytable).filter(s => !letters.includes(s));
@@ -113,7 +113,7 @@ describe.each<MathMode>(['real', 'demo'])('Dragon 3D math (%s profile)', (mode) 
 });
 
 describe('Dragon 3D feature buy', () => {
-  it.each<MathMode>(['real', 'demo'])('always triggers the nest when bought (%s)', (mode) => {
+  it.each<MathMode>(['real', 'show'])('always triggers the nest when bought (%s)', (mode) => {
     const math = new DragonMath(cfg, buildProfile(raw, strips, mode), createRng(77));
     for (let i = 0; i < 50; i++) expect(math.spin({ buyFeature: true }).feature).toBeDefined();
     // a normal spin is not forced
@@ -131,7 +131,7 @@ describe('Dragon 3D feature buy', () => {
 describe.each<[MathMode, number, number]>([
   // mode, max share of MAX-banner features, max median (× bet)
   ['real', 0.13, 32],
-  ['demo', 0.30, 50],
+  ['show', 0.30, 50],
 ])('Dragon 3D feature win distribution (%s)', (mode, maxShare, maxMedian) => {
   it('keeps MAX wins rare and the median feature modest', () => {
     const math = new DragonMath(cfg, buildProfile(raw, strips, mode), createRng(2024), true);

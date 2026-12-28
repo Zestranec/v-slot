@@ -2,7 +2,7 @@
  * Reel strip builder + exact base-game math report, for every math profile.
  *
  * Profiles: "real" = top-level `reelComposition` / `respin.composition`,
- * "demo" = `demo.reelComposition` / `demo.respin.composition` (falls back to
+ * "show" = `show.reelComposition` / `show.respin.composition` (falls back to
  * real). Builds deterministic strips (seeded shuffle that avoids identical
  * neighbours) into ../strips.json (generated — do not edit by hand), then
  * enumerates EVERY base stop combination per profile for the exact base RTP.
@@ -70,7 +70,7 @@ const TREASURES = Object.keys(cfg.paytable).filter(s => !LETTERS.includes(s));
 
 const PROFILES = {
   real: { base: cfg.reelComposition, nest: cfg.respin.composition },
-  demo: { base: cfg.demo?.reelComposition ?? cfg.reelComposition, nest: cfg.demo?.respin?.composition ?? cfg.respin.composition },
+  show: { base: cfg.show?.reelComposition ?? cfg.reelComposition, nest: cfg.show?.respin?.composition ?? cfg.respin.composition },
 };
 
 /**

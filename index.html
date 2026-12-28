@@ -10,9 +10,38 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #120818; }
     canvas { display: block; }
+
+    /* Loading screen, driven by src/engine/ui/loadingScreen.ts (--p = progress 0…1, --art = picture of the game) */
+    #boot {
+      --p: 0; position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+      background: radial-gradient(circle at 50% 42%, #3a1433, #120818 62%); color: #ffd76a; font-family: Arial, Helvetica, sans-serif; text-align: center;
+      transition: opacity .4s; user-select: none; -webkit-user-select: none;
+    }
+    #boot.done { opacity: 0; pointer-events: none; }
+    #boot .art { display: none; position: relative; width: min(70vw, 42vh, 340px); aspect-ratio: 119 / 88; }
+    #boot.with-art .art { display: block; }
+    #boot .art::before { content: ''; position: absolute; inset: -30%; background: radial-gradient(circle, rgba(255,120,20,.55), transparent 62%); opacity: var(--p); transition: opacity .3s; }
+    #boot .art i { position: absolute; inset: 0; background: var(--art) center / contain no-repeat; }
+    #boot .art .dark { filter: grayscale(1) brightness(.35); }
+    #boot .art .lit { clip-path: inset(calc(100% - var(--p) * 100%) 0 0 0); transition: clip-path .3s; }
+    #boot .title { min-height: 1.2em; padding: 0 16px; font-size: min(7vw, 5vh, 30px); font-weight: bold; letter-spacing: .06em; text-transform: uppercase; }
+    #boot .bar { width: min(62vw, 300px); height: 10px; padding: 2px; border: 1px solid #b9782a; border-radius: 6px; background: #1c0c18; }
+    #boot .bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(#ffe69a, #f08a1a); width: calc(var(--p) * 100%); transition: width .3s; animation: boot-glow 1.2s ease-in-out infinite alternate; }
+    @keyframes boot-glow { from { filter: brightness(.85); } to { filter: brightness(1.25); } }
+    #boot .message, #boot .retry { display: none; }
+    #boot.failed .bar { display: none; }
+    #boot.failed .message { display: block; padding: 0 24px; color: #f3e6ea; font-size: 17px; }
+    #boot.failed .retry { display: block; padding: 13px 34px; border: 1px solid #ffe69a; border-radius: 26px; background: linear-gradient(#ffc64a, #c9600a); color: #2a0e06; font: bold 17px Arial, Helvetica, sans-serif; }
   </style>
 </head>
 <body>
+  <div id="boot" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="art"><i class="dark"></i><i class="lit"></i></div>
+    <div class="title"></div>
+    <div class="bar"><i></i></div>
+    <div class="message"></div>
+    <button class="retry" type="button"></button>
+  </div>
   <script type="module" src="/src/index.ts"></script>
 </body>
 </html>

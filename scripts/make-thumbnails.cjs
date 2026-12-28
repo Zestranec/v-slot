@@ -26,6 +26,7 @@ const ASPECT = 1.9; // lobby card thumbnail width / height
     const { width: W, height: H } = cfg.canvas;
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2 });
     await page.goto(`${URL}?game=${id}`);
+    await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 60000 });
     await page.waitForTimeout(2500);
     const bandH = W / ASPECT;
     const reelMid = cfg.reelOffsetY + (cfg.grid.rows * (cfg.symbol.height + cfg.symbol.gap)) / 2;

@@ -103,7 +103,8 @@ export interface GameView {
 
 export interface GameDefinition {
   readonly config: SlotConfig;
-  loadAssets?(): Promise<void>;
+  /** `onProgress(0…1)` moves the loading bar (optional to use). */
+  loadAssets?(onProgress: (value: number) => void): Promise<void>;
   createMath(): MathModel;
   createSymbolRenderer(): SymbolRenderer;
   createView(actions: GameActions): GameView;
@@ -115,7 +116,8 @@ export interface GameDefinition {
  */
 export interface StandaloneGame {
   readonly config: SlotConfig;
-  launch(): Promise<void>;
+  /** `onProgress(0…1)` moves the loading bar. */
+  launch(onProgress: (value: number) => void): Promise<void>;
 }
 
 /** Lightweight lobby entry; `load` lazily imports the game bundle. */
@@ -125,6 +127,8 @@ export interface GameManifest {
   subtitle: string;
   /** Path under public/, e.g. "games/dragon/thumb.jpg". */
   thumbnail: string;
+  /** Transparent picture for the loading screen (path under public/); it fills with colour as the game loads. */
+  loadingArt?: string;
   /** Card accent colour. */
   accent: number;
   load(): Promise<GameDefinition | StandaloneGame>;

@@ -63,7 +63,7 @@ async function main() {
   const now = () => page.evaluate(() => performance.now());
   const open = async (query) => {
     await page.goto(`${BASE}?${query}`);
-    await page.waitForFunction(() => window.__vslot && !window.__vslot.state().spinning, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__vslot && !window.__vslot.state().spinning && !document.getElementById('boot'), null, { timeout: 30000 });
     await page.waitForTimeout(800);
   };
 

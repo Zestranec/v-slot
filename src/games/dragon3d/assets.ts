@@ -1,8 +1,8 @@
 import { type AnimationClip, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { assetUrl } from '@/engine/headless';
-import { config } from './config';
+import { assetUrl, trackProgress } from '@/engine/headless';
+import { config, scene3d } from './config';
 
 export interface DragonModel { scene: Object3D; animations: AnimationClip[] }
 
@@ -21,21 +21,28 @@ const art = new Map<keyof typeof ART, Texture>();
 let model: DragonModel | null = null;
 
 /** Symbols and controls (tools/art/atlas.py), scenery and the rigged dragon (tools/prepare-model.mjs). */
-export async function loadAssets(anisotropy: number): Promise<void> {
+export async function loadAssets(anisotropy: number, onProgress: (value: number) => void): Promise<void> {
+  const { dragon, scene, sprites } = scene3d.loadWeights;
+  const track = trackProgress({ dragon, scene, sprites }, onProgress);
+  const spriteCount = config.symbolIds.length + UI.length;
+  let spritesDone = 0;
   const textures = new TextureLoader();
   const load = async (file: string) => {
     const tex = await textures.loadAsync(assetUrl(config.id, file));
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = anisotropy;
+    track('sprites', ++spritesDone / spriteCount);
     return tex;
   };
   const loadArt = async (name: keyof typeof ART) => {
     const tex = await textures.loadAsync(assetUrl(config.id, `art/${ART[name]}`));
     tex.colorSpace = SRGBColorSpace;
     art.set(name, tex);
+    if (name === 'scene') track('scene');
   };
   const [gltf] = await Promise.all([
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl(config.id, 'dragon.glb')),
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl(config.id, 'dragon.glb'), e => { if (e.lengthComputable) track('dragon', e.loaded / e.total); })
+      .then((g) => { track('dragon'); return g; }),
     ...config.symbolIds.map(async (id) => { symbols.set(id, await load(`symbols/${id}.webp`)); }),
     ...UI.map(async (name) => { ui.set(name, await load(`ui/${name}.webp`)); }),
     load('symbols/_cell.jpg').then((t) => { cell = t; }),
