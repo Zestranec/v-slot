@@ -2,6 +2,7 @@ import { Group, Vector3 } from 'three';
 import { config, scene3d } from './config';
 import { cellCenter, type DragonDirector } from './creature/DragonDirector';
 import type { FireBreath } from './creature/FireBreath';
+import { EGG } from './creature/eggShell';
 import { Hatchling } from './creature/Hatchling';
 import { towardsPlayer } from './creature/headLift';
 import { Timeline, easeOutBack } from './gl/Timeline';
@@ -51,7 +52,7 @@ export class HatchShow {
     this.p.reels.shade(cells, H.fieldLight);
     // hung closer to the player than the big dragon's head, same place and size on the screen
     const eggs = cells.map(([reel, row], i) => {
-      const at = towardsPlayer(cellCenter(reel, row), H.lift);
+      const at = towardsPlayer(cellCenter(reel, row).add(new Vector3(0, EGG.y, 0)), H.lift);
       const baby = new Hatchling(reel < config.grid.cols / 2 ? 0.55 : -0.55);
       const holder = new Group();
       holder.position.copy(at);

@@ -9,17 +9,25 @@ export interface DragonModel { scene: Object3D; animations: AnimationClip[] }
 const symbols = new Map<string, Texture>();
 /** Painted parts of the original skin (tools/art). */
 const ART = { scene: 'scene.jpg', depth: 'depth.png', frame: 'frame.webp', spin: 'spin.webp' };
+/** Painted controls (tools/art/atlas.py). */
+const UI = [
+  'base', 'base_on', 'step', 'info', 'auto', 'turbo', 'cart', 'minus', 'plus', 'home', 'sound', 'muted', 'fullscreen', 'windowed',
+  'spin', 'stop', 'coin', 'confirm', 'cancel',
+] as const;
+export type UiSprite = typeof UI[number];
+const ui = new Map<UiSprite, Texture>();
+let cell: Texture | null = null;
 const art = new Map<keyof typeof ART, Texture>();
 let model: DragonModel | null = null;
 
-/** Symbol art (npm run dragon:slice) and the rigged dragon (tools/prepare-model.mjs). */
+/** Symbols and controls (tools/art/atlas.py), scenery and the rigged dragon (tools/prepare-model.mjs). */
 export async function loadAssets(anisotropy: number): Promise<void> {
   const textures = new TextureLoader();
-  const load = async (id: string) => {
-    const tex = await textures.loadAsync(assetUrl(config.id, `symbols/${id}.jpg`));
+  const load = async (file: string) => {
+    const tex = await textures.loadAsync(assetUrl(config.id, file));
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = anisotropy;
-    symbols.set(id, tex);
+    return tex;
   };
   const loadArt = async (name: keyof typeof ART) => {
     const tex = await textures.loadAsync(assetUrl(config.id, `art/${ART[name]}`));
@@ -28,7 +36,9 @@ export async function loadAssets(anisotropy: number): Promise<void> {
   };
   const [gltf] = await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl(config.id, 'dragon.glb')),
-    ...config.symbolIds.map(load),
+    ...config.symbolIds.map(async (id) => { symbols.set(id, await load(`symbols/${id}.webp`)); }),
+    ...UI.map(async (name) => { ui.set(name, await load(`ui/${name}.webp`)); }),
+    load('symbols/_cell.jpg').then((t) => { cell = t; }),
     ...(Object.keys(ART) as (keyof typeof ART)[]).map(loadArt),
   ]);
   model = gltf;
@@ -37,6 +47,18 @@ export async function loadAssets(anisotropy: number): Promise<void> {
 export function symbolTexture(id: string): Texture {
   const tex = symbols.get(id);
   if (!tex) throw new Error(`no art for symbol "${id}"`);
+  return tex;
+}
+
+/** The stone behind every symbol. */
+export function cellTexture(): Texture {
+  if (!cell) throw new Error('no art for the reel cell');
+  return cell;
+}
+
+export function uiTexture(name: UiSprite): Texture {
+  const tex = ui.get(name);
+  if (!tex) throw new Error(`no ui art "${name}"`);
   return tex;
 }
 

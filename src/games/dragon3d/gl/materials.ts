@@ -16,9 +16,6 @@ export const paintedGold = (map: Texture, light: number) => new MeshStandardMate
 export const gold = std(0xffb437, 1, 0.27, { emissive: 0x6a2c00, emissiveIntensity: 0.22 });
 /** Win rings: readable even where nothing bright reflects in them. */
 export const glowGold = std(0xffc24a, 0.9, 0.3, { emissive: 0xffa41c, emissiveIntensity: 0.65 });
-export const lacquer = std(0x1a0b12, 0.35, 0.34);
-export const steel = std(0x6d6470, 0.95, 0.38);
-export const obsidian = std(0x130a12, 0.2, 0.5);
 
 /**
  * Reflections for the metals: a tiny room lit like the scene — lava glow from

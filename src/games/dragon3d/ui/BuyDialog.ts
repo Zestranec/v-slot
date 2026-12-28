@@ -3,6 +3,7 @@ import { t } from '@/engine/headless';
 import { config } from '../config';
 import { FONT_TITLE, Label, Plate, type LabelStyle } from '../gl/Label';
 import type { Taps } from '../gl/Taps';
+import { sprite } from './Button3D';
 import { ORDER } from './order';
 import { buildShade } from './WinBox3D';
 
@@ -26,7 +27,7 @@ export class BuyDialog {
     const shade = buildShade(ORDER.dialog);
     shade.visible = true;
     shade.material.opacity = 0.65;
-    const [bw, bh, by] = [150, 54, CY + 88];
+    const [bw, bh, by] = [162, 53, CY + 88];
     this.group.add(
       shade, new Plate(ORDER.dialog + 1, PANEL).size(PW, 290).at(CX, CY),
       new Label(HEADER, ORDER.dialog + 2, t('feature.title')).at(CX, CY - 108),
@@ -36,15 +37,17 @@ export class BuyDialog {
     this.group.visible = false;
     const inside = (cx: number, cy: number, w: number, h: number) => (x: number, y: number) =>
       this.isOpen && Math.abs(x - cx) <= w / 2 && Math.abs(y - cy) <= h / 2;
-    const button = (x: number, key: string, fill: string[], ok: boolean) => {
+    const button = (x: number, key: string, art: 'confirm' | 'cancel', ok: boolean) => {
+      const plate = sprite(art, ORDER.dialog + 2, bw, bh);
+      plate.position.set(x, -by, 0);
       this.group.add(
-        new Plate(ORDER.dialog + 2, { fill, inner: false }).size(bw, bh).at(x, by),
-        new Label({ size: 22, fill: '#FFFFFF', stroke: '#2A0A00', strokeWidth: 3, maxWidth: bw - 16 }, ORDER.dialog + 3, t(key)).at(x, by),
+        plate,
+        new Label({ size: 22, fill: '#FFFFFF', stroke: '#2A0A00', strokeWidth: 3, maxWidth: bw - 34 }, ORDER.dialog + 3, t(key)).at(x, by),
       );
       taps.add({ layer: 82, hit: inside(x, by, bw, bh), onTap: () => this.close(ok) });
     };
-    button(CX - 83, 'buy.cancel', ['#5A3A62', '#2A1630'], false);
-    button(CX + 83, 'buy.confirm', ['#FFC64A', '#E8890C', '#A84A04'], true);
+    button(CX - 87, 'buy.cancel', 'cancel', false);
+    button(CX + 87, 'buy.confirm', 'confirm', true);
     taps.add({ layer: 81, hit: inside(CX, CY, PW, 290), onTap: () => undefined });
     taps.add({ layer: 80, hit: () => this.isOpen, onTap: () => this.close(false) });
   }

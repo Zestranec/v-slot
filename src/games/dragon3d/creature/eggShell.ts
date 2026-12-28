@@ -1,9 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
 
-/** Egg of the symbol art, px: half width, half height; the art is projected onto it from the front. */
-export const EGG = { rx: 31, ry: 37 };
+/** Egg of the symbol art, px: half width, half height, its centre above the centre of the cell; the art is projected onto it from the front. */
+export const EGG = { rx: 31, ry: 34.5, y: 7 };
 /** Where the painted egg sits in the symbol art (0..1 of its width / height, from the bottom left). */
-const ART = { x: 0.516, y: 0.53, rx: 0.245, ry: 0.39 };
+const ART = { x: 0.508, y: 0.58, rx: 0.254, ry: 0.385 };
 const TEETH = 9;
 const SHARDS = 6;
 

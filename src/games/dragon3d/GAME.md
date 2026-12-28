@@ -14,7 +14,7 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 | `gl/` | `Stage` (renderer, four layers, adaptive resolution), `Label` / `Plate` (canvas-texture text and panels), `materials` (golds + environment map), `shapes` (icons), `noise` (GLSL), `Taps` (pointer → zones) |
 | `world/` | Background: `scenery` = the painted castle / mountains / lava of the original mockup as a 3D relief (depth map → real distances, so camera drift gives parallax) with a shader for running lava, clouds, glints, fire light and night; `embers`; `World` = camera drift, night mode |
 | `creature/` | `Dragon` (clips + procedural neck aim, jaw, mouth), `aim` (pure, tested), `FireBreath` (GPU particles + point light), `DragonDirector` (what the dragon does on which game event) |
-| `reels/` | `Tile` (3D slab; winners stay in place with a gold ring and pulsing light; landing = small swell + glint), `Reel3D` (strip motion), `Reels3D` (`ReelsPort`, sticky wilds), `TeaseFX` / `FlameBorder`, `ReelFrame` |
+| `reels/` | `Tile` (3D stone slab `_cell.jpg` + the cut-out symbol in front of it, matte so that the painted shine keeps its colours; winners stay in place with a gold ring and pulsing light; landing = small swell + glint), `Reel3D` (strip motion), `Reels3D` (`ReelsPort`, sticky wilds), `TeaseFX` / `FlameBorder`, `ReelFrame` |
 | `ui/` | `Controls` + `Button3D`, `WinBox3D` + `Coins`, `BuyDialog`, `FieldText` (big words in the empty reel field), `Overlays` (line info, turbo words), `NestMeter` (plate on the frame, in the main layer: the dragon's head hangs over its empty middle; `scene3d.nestMeter`), `order` (draw order) |
 | `NestPlayer.ts` | Plays the Dragon's Nest round |
 | `HatchShow.ts` | The triggering eggs hatch and show their free spins (`creature/Hatchling`, `creature/eggShell`) |
@@ -22,7 +22,7 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 | `math/`, `strips.json`, `tools/build-reels.mjs`, `tools/simulate.ts` | Math (unchanged, pure) |
 | `tools/prepare-model.mjs` | `npm run dragon3d:model`: `art/dragon-model.glb` → `public/games/dragon3d/dragon.glb` (repaint, glow map, meshopt, WebP) |
 | `tools/art/` | `npm run dragon3d:art`: `art/source.png` of `dragon` → `public/games/dragon3d/art/`: `scene.jpg` + `depth.png` (`scene.py`; hidden parts filled by `fill.py`), `frame.webp` + `spin.webp` (`cutouts.py`) |
-| `public/games/dragon3d/symbols/`, `ui/buy.png` | Symbol art copied from `dragon`; re-slice there (`npm run dragon:slice`) and copy the files |
+| `tools/art/atlas.py` | Part of `npm run dragon3d:art`: the painted sheets `art/atlas/{symbols,letters,controls}.png` (transparent, one sprite per grid cell) → `symbols/<id>.webp`, `symbols/_cell.jpg`, `ui/*.webp` (button bases, icons, coin, dialog buttons). Repaint a sprite: replace it in its sheet, same cell, run the script; a new egg shape needs new `EGG` / `ART` numbers in `creature/eggShell.ts` |
 
 **Scenery tuning:** `scene3d.scenery.near` = distance of the nearest ground (must match `NEAR` in `scene.py`), `sway` = camera drift in x / y / z; `scene3d.frame` = top of the frame art (mockup px), its z and own light.
 
@@ -78,10 +78,10 @@ Instanced coins / fire, GPU-only particle motion, an invisible depth card stops 
 Night falls over the castle; the mother dragon guards her clutch. Three eggs on the reels hatch: every baby dragon brings one to five free spins. In the nest burning WILDs land and stay (sticky), every further egg keeps the night going for one to five more spins, and the wilds together they light up the lines. At dawn the nest pays its total win. `World.setNight` turns the scene to cold moonlight while the nest is active.
 
 ## Controls
-Buttons carry icons only, no captions (the buy button = a shopping cart). SPIN (hold = turbo loop), − / + (bet), **i** (paytable, bottom-left), AUTO (autoplay toggle), TURBO (quick reels toggle), **BUY** (feature buy, bottom-right: confirmation window → Dragon's Nest), fullscreen, sound on/off (top-right), home (top-left).
+Buttons are painted layers (`ui/Button3D`: base, lit base, icon; sizes in `scene3d.buttons`) and carry icons only, no captions (the buy button = a shopping cart). SPIN (hold = turbo loop), − / + (bet), **i** (paytable, bottom-left), AUTO (autoplay toggle), TURBO (quick reels toggle), **BUY** (feature buy, bottom-right: confirmation window → Dragon's Nest), fullscreen, sound on/off (top-right), home (top-left).
 
 ## Content CDN
-- Paytable: `public/cdn/paytables/dragon/<lang>.html` (en, ru) — HTML template, payouts via `{{pay:ID:N}}`, art via `{{asset:symbols/ID.jpg}}`.
+- Paytable: `public/cdn/paytables/dragon/<lang>.html` (en, ru) — HTML template, payouts via `{{pay:ID:N}}`, art via `{{asset:symbols/ID.webp}}`.
 - Translations: `public/cdn/i18n/<lang>/dragon.json` (`game.title`, `symbol.<id>`); lobby title/subtitle in `common.json` (`game.dragon.*`).
 - HUD captions are live text (`gl/Label`) from i18n keys `label.*` at the `skin.ui.*Label` anchors.
 

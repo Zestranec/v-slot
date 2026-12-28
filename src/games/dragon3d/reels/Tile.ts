@@ -1,11 +1,11 @@
 import {
-  BoxGeometry, ExtrudeGeometry, Mesh, type MeshStandardMaterialParameters, MeshStandardMaterial, Object3D, Path, Plane, Vector3, type Texture,
+  BoxGeometry, ExtrudeGeometry, Mesh, MeshLambertMaterial, type MeshLambertMaterialParameters, Object3D, Path, Plane, PlaneGeometry, Vector3,
 } from 'three';
 import type { LandingConfig } from '@/engine/headless';
 import { config, scene3d } from '../config';
 import { glowGold } from '../gl/materials';
 import { rect, roundRectPath } from '../gl/shapes';
-import { symbolTexture } from '../assets';
+import { cellTexture, symbolTexture } from '../assets';
 
 const { width: SW, height: SH } = config.symbol;
 const TOP = config.reelOffsetY!;
@@ -14,7 +14,7 @@ const { tileDepth: DEPTH, drumRadius: R } = scene3d.reels;
 /** The reel window: tiles scrolling past the frame are cut off here (popped-out winners are not). */
 const WINDOW = [new Plane(new Vector3(0, -1, 0), -TOP), new Plane(new Vector3(0, 1, 0), TOP + config.reelAreaHeight - config.symbol.gap)];
 
-/** Slab whose sides reuse the dark border of the symbol art, so a tile is one draw call. */
+/** Slab whose sides reuse the dark border of the stone picture. */
 const slab = (() => {
   const g = new BoxGeometry(SW, SH, DEPTH);
   const uv = g.attributes.uv, n = g.attributes.normal;
@@ -32,24 +32,18 @@ const ring = (() => {
   return g;
 })();
 
-let empty: Texture | undefined;
-/** The dark border of the art stretched over a whole tile. */
-function emptyArt(): Texture {
-  if (!empty) {
-    empty = symbolTexture('egg').clone();
-    empty.repeat.set(0.001, 0.001);
-    empty.offset.set(0.02, 0.5);
-  }
-  return empty;
-}
+const face = new PlaneGeometry(SW, SH).translate(0, 0, DEPTH + 1.5);
 
 const FRAME_MS = 1000 / 60;
 
-/** Symbol material with a diagonal glint: `shine` 0..1 runs it across the tile, outside of that it is off. */
-class TileMaterial extends MeshStandardMaterial {
+/** Matte: the shine is painted, real reflections would only grey it. */
+const SURFACE = { emissive: 0xffffff, toneMapped: false, clippingPlanes: WINDOW };
+
+/** Symbol material with a diagonal glint: `shine` 0..1 runs it across the symbol, outside of that it is off. */
+class TileMaterial extends MeshLambertMaterial {
   readonly shine = { value: -1 };
 
-  constructor(params: MeshStandardMaterialParameters) {
+  constructor(params: MeshLambertMaterialParameters) {
     super(params);
     this.onBeforeCompile = (shader) => {
       shader.uniforms.uShine = this.shine;
@@ -62,15 +56,17 @@ class TileMaterial extends MeshStandardMaterial {
   }
 }
 
-/** One reel cell: a 3D slab with the symbol art in relief. A winner stays in its place: it wears a gold ring and its light pulses. */
+/** One reel cell: a 3D stone slab and the cut-out symbol in front of it. A winner stays in its place: it wears a gold ring and its light pulses. */
 export class Tile extends Object3D {
   /** Position along the reel strip, px from the top of the window to the top of the cell. */
   stripY = 0;
   symbolId = '';
   /** Torn off its reel: Shatter moves it, place() only keeps the light. */
   loose = false;
-  private mat = new TileMaterial({ roughness: 0.62, metalness: 0, envMapIntensity: 0.12, emissive: 0xffffff, toneMapped: false, clippingPlanes: WINDOW });
-  private body = new Mesh(slab, this.mat);
+  private stone = new MeshLambertMaterial({ ...SURFACE, map: cellTexture(), emissiveMap: cellTexture() });
+  private mat = new TileMaterial({ ...SURFACE, transparent: true, depthWrite: false });
+  private body = new Mesh(slab, this.stone);
+  private art = new Mesh(face, this.mat);
   private ring = new Mesh(ring, glowGold);
   private bright = 1;
   private win: { age: number; cycle: number } | null = null;
@@ -79,24 +75,24 @@ export class Tile extends Object3D {
   constructor(id: string) {
     super();
     this.ring.visible = false;
-    this.add(this.body, this.ring);
+    this.add(this.body, this.art, this.ring);
     this.setSymbol(id);
   }
 
   setSymbol(id: string): void {
     if (id === this.symbolId) return;
     this.symbolId = id;
-    const map: Texture = symbolTexture(id);
     const first = !this.mat.map;
-    this.mat.map = this.mat.emissiveMap = this.mat.bumpMap = map;
+    this.mat.map = this.mat.emissiveMap = this.mat.bumpMap = symbolTexture(id);
     this.mat.bumpScale = scene3d.reels.relief;
     if (first) this.mat.needsUpdate = true;
+    this.art.visible = true;
   }
 
-  /** The symbol has left its cell (a hatched egg): only the dark slab stays, until the next setSymbol. */
+  /** The symbol has left its cell (a hatched egg): only the stone stays, until the next setSymbol. */
   hollow(): void {
     this.symbolId = '';
-    this.mat.map = this.mat.emissiveMap = this.mat.bumpMap = emptyArt();
+    this.art.visible = false;
   }
 
   /** 1 = lit, less = dimmed loser / spin blur. */
@@ -105,8 +101,10 @@ export class Tile extends Object3D {
   setWindow(on: boolean): void {
     const planes = on ? WINDOW : null;
     if (this.mat.clippingPlanes === planes) return;
-    this.mat.clippingPlanes = planes;
-    this.mat.needsUpdate = true;
+    for (const m of [this.mat, this.stone]) {
+      m.clippingPlanes = planes;
+      m.needsUpdate = true;
+    }
   }
 
   startWin(cycleMs: number): void {
@@ -133,7 +131,8 @@ export class Tile extends Object3D {
     }
     const u = config.reelAreaHeight / 2 - (this.stripY + offset + SH / 2);
     const a = u / R;
-    let z = R * (Math.cos(a) - 1), scale = 1, flash = 0, shine = -1;
+    const z = R * (Math.cos(a) - 1);
+    let scale = 1, flash = 0, shine = -1;
     if (this.win) {
       this.win.age += dt * FRAME_MS;
       const p = this.win.age / this.win.cycle;
@@ -144,7 +143,6 @@ export class Tile extends Object3D {
       const { spec } = this.land;
       const p = Math.min(this.land.age / spec.ms, 1);
       const bell = Math.sin(p * Math.PI);
-      z += bell * 12; // over its neighbours while it is bigger
       shine = (p * spec.sweeps) % 1;
       scale += bell * (spec.scale - 1);
       flash += bell * spec.flash;
@@ -154,8 +152,11 @@ export class Tile extends Object3D {
     this.mat.shine.value = shine;
     this.position.set(this.position.x, -(TOP + config.reelAreaHeight / 2) + R * Math.sin(a), z - DEPTH);
     this.rotation.set(-a, 0, 0);
-    this.scale.setScalar(scale);
+    this.scale.setScalar(1);
+    this.art.scale.set(scale, scale, 1); // only the symbol grows, its cell stays
     this.mat.color.setScalar(this.bright);
+    this.stone.color.setScalar(this.bright);
+    this.stone.emissiveIntensity = scene3d.reels.selfLight * this.bright;
     this.mat.emissiveIntensity = scene3d.reels.selfLight * this.bright * (1 + flash);
   }
 }

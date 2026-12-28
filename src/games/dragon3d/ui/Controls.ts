@@ -1,12 +1,11 @@
-import { Group, type Material } from 'three';
+import { Group } from 'three';
 import {
   formatMoney, goToLobby, soundSettings, t, type BetControlsState, type GameActions, type Hud, type LoopViewPort, type SpinControl,
 } from '@/engine/headless';
 import { config, uiAnchor, type UiAnchorName } from '../config';
 import { Label, Plate, type LabelStyle } from '../gl/Label';
-import type { IconName } from '../gl/shapes';
 import type { Taps } from '../gl/Taps';
-import { Button3D } from './Button3D';
+import { Button3D, type ButtonKind, type IconName } from './Button3D';
 
 const CAPTION: LabelStyle = { size: 13, fill: ['#FFE9A6', '#F2B84B'], shadow: 1.5 };
 const VALUE: LabelStyle = { size: 17, fill: '#FFFFFF', shadow: 2, maxWidth: 145 };
@@ -23,7 +22,7 @@ class SpinButton extends Button3D implements SpinControl {
   hitTest(x: number, y: number): boolean { return this.hit(x, y); }
 }
 
-/** Everything around the reels: 3D buttons (icons only, no captions), balance / bet plates. */
+/** Everything around the reels: painted buttons (icons only, no captions), balance / bet plates. */
 export class Controls implements LoopViewPort {
   readonly group = new Group();
   readonly spinButton: SpinButton;
@@ -36,23 +35,23 @@ export class Controls implements LoopViewPort {
   private buy: Button3D;
 
   constructor(actions: GameActions, taps: Taps) {
-    const button = (name: UiAnchorName, icons: IconName[], onTap: () => void, iconR: number): Button3D => {
+    const button = (name: UiAnchorName, icons: IconName[], onTap: () => void, kind?: ButtonKind): Button3D => {
       const a = uiAnchor(name);
-      const b = new Button3D(a.x, a.y, a.r, icons, { iconR });
+      const b = new Button3D(a.x, a.y, a.r, icons, kind);
       return this.wire(b, taps, onTap);
     };
     const s = uiAnchor('spin');
-    this.spinButton = new SpinButton(s.x, s.y, s.r, ['spin', 'stop'], { hero: true });
+    this.spinButton = new SpinButton(s.x, s.y, s.r, ['spin', 'stop'], 'hero');
     this.buttons.push(this.spinButton);
     window.addEventListener('pointerup', () => { this.spinButton.pressed = false; });
     taps.onAnyPress.push((x, y) => { if (this.spinButton.hit(x, y)) this.spinButton.pressed = true; });
 
-    this.minus = button('minus', ['minus'], () => actions.changeBet(-1), 0.85);
-    this.plus = button('plus', ['plus'], () => actions.changeBet(1), 0.85);
-    button('info', ['info'], actions.openPaytable, 0.72);
-    this.auto = button('auto', ['auto'], actions.toggleAutoplay, 0.84);
-    this.turbo = button('turbo', ['turbo'], actions.toggleQuickSpin, 0.78);
-    this.buy = button('buy', ['cart'], actions.buyFeature, 0.7);
+    this.minus = button('minus', ['minus'], () => actions.changeBet(-1), 'step');
+    this.plus = button('plus', ['plus'], () => actions.changeBet(1), 'step');
+    button('info', ['info'], actions.openPaytable);
+    this.auto = button('auto', ['auto'], actions.toggleAutoplay);
+    this.turbo = button('turbo', ['turbo'], actions.toggleQuickSpin);
+    this.buy = button('buy', ['cart'], actions.buyFeature);
     this.buildCorner(taps);
 
     this.hud = this.buildHud();
@@ -72,21 +71,21 @@ export class Controls implements LoopViewPort {
   /** Home (left), sound and fullscreen (right). */
   private buildCorner(taps: Taps): void {
     const { homeButton: h, soundButton: s } = config;
-    this.wire(new Button3D(h.x, h.y, h.r ?? 22, ['home'], { iconR: 0.8 }), taps, goToLobby);
-    const sound = this.wire(new Button3D(s!.x, s!.y, s!.r ?? 22, ['sound', 'muted'], { iconR: 0.8 }), taps, () => { soundSettings.toggle(); });
+    this.wire(new Button3D(h.x, h.y, h.r ?? 22, ['home']), taps, goToLobby);
+    const sound = this.wire(new Button3D(s!.x, s!.y, s!.r ?? 22, ['sound', 'muted']), taps, () => { soundSettings.toggle(); });
     const draw = () => sound.show(soundSettings.muted ? 'muted' : 'sound');
     soundSettings.onChange(draw);
     draw();
     const f = uiAnchor('fullscreen');
-    this.wire(new Button3D(f.x, f.y, f.r, ['fullscreen'], { iconR: 0.8 }), taps, toggleFullscreen);
+    const full = this.wire(new Button3D(f.x, f.y, f.r, ['fullscreen', 'windowed']), taps, toggleFullscreen);
+    document.addEventListener('fullscreenchange', () => full.show(document.fullscreenElement ? 'windowed' : 'fullscreen'));
   }
 
   private buildHud(): Hud {
     const plate = (name: UiAnchorName) => {
       const a = uiAnchor(name);
       const p = new Plate(10).size(a.w, a.h).at(a.x, a.y, -6);
-      (p.material as Material).depthTest = true; // stays behind the solid − / + buttons
-      this.group.add(p);
+            this.group.add(p);
     };
     plate('balanceBox');
     plate('betBox');

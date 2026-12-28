@@ -1,5 +1,6 @@
 import { InstancedMesh, MeshStandardMaterial, Object3D } from 'three';
 import { config, scene3d } from '../config';
+import { uiTexture } from '../assets';
 import { coinGeometry } from '../world/coin';
 
 const { width: W, height: H } = config.canvas;
@@ -18,7 +19,10 @@ export class Coins {
   constructor(order: number) {
     const n = scene3d.winCoins;
     // "transparent" only to be sorted between the shade and the title
-    this.mesh = new InstancedMesh(coinGeometry(11), new MeshStandardMaterial({ color: 0xffb437, metalness: 1, roughness: 0.24, transparent: true }), n);
+    const rim = new MeshStandardMaterial({ color: 0xffb437, metalness: 1, roughness: 0.24, transparent: true });
+    const map = uiTexture('coin');
+    const side = new MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.7, metalness: 0.4, roughness: 0.35, transparent: true, toneMapped: false });
+    this.mesh = new InstancedMesh(coinGeometry(11), [rim, side, side], n);
     this.mesh.renderOrder = order;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
