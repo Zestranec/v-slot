@@ -8,6 +8,7 @@ import { dragonModel } from './assets';
 import { DragonMath } from './math/DragonMath';
 import { buildEnvironment } from './gl/materials';
 import type { Stage } from './gl/Stage';
+import { dragonPointer } from './gl/dragonPointer';
 import { Taps } from './gl/Taps';
 import { World } from './world/World';
 import { lightPerch } from './creature/dragonLight';
@@ -102,7 +103,8 @@ export class DragonGame {
     this.loop = new SpinLoop(config, this.wallet, controls, winBox, reels, () => this.pipeline,
       () => this.input.buttonHeld, on => this.updateBetControls(on));
     this.pipeline = this.buildPipeline();
-    this.taps.onAnyPress.push((x, y) => this.director.notice(x, y));
+    dragonPointer(stage.canvas, this.director, undefined, (x, y) => this.paytable.isOpen ||
+      this.buyDialog.isOpen || controls.spinButton.hitTest(x, y) || !!this.taps.find(x, y));
     this.trackLight = lightPerch(stage.main, stage.renderer, stage.over);
     this.buildScene();
   }

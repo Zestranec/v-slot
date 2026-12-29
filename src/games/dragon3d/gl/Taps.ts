@@ -43,7 +43,7 @@ export class Taps {
     this.zones.sort((a, b) => b.layer - a.layer);
   }
 
-  private find(x: number, y: number): TapZone | null {
+  find(x: number, y: number): TapZone | null {
     return this.zones.find(z => z.hit(x, y)) ?? null;
   }
 

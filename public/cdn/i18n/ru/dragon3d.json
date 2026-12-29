@@ -1,5 +1,9 @@
 {
   "game.title": "Dragon Hoard 3D",
+  "preview.touch": "КОСНИСЬ НОСА",
+  "preview.hold": "И УДЕРЖИВАЙ",
+  "preview.careful": "ОСТОРОЖНО",
+  "preview.dodge": "УБЕРИ ПАЛЕЦ!",
   "preview.loss": "ПРОИГРЫШ {n}",
   "preview.win": "ПОБЕДА {n}",
   "preview.replay": "ПОВТОРИТЬ ВЗЛЁТ",

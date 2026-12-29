@@ -132,7 +132,7 @@ export class Expression {
     return this.gaze.lerp(normal, 1 - hold);
   }
 
-  update(ms: number, life: DragonLife, perched: boolean, flame: number, blowing: boolean, roar: boolean): void {
+  update(ms: number, life: DragonLife, perched: boolean, flame: number, blowing: boolean, roar: boolean, anger = 0): void {
     this.clock += ms / 1000;
     this.age += ms;
     this.touchAge += ms;
@@ -184,31 +184,35 @@ export class Expression {
     const cant = laugh ? 0 : small ? -.052 : strong ? .071 : -.14;
     const rock = wild ? Math.cos(13 * t) : smirk ? 1.28 : 1;
     this.tilt += (control * (cant * hold + .058 * sniff + this.side * c.tilt * (grin * rock - .55 * ha)) - this.tilt) * response;
-    const tense = clamp01(snarl + .7 * accent + .58 * flame + this.bellow);
+    const tense = clamp01(snarl + .7 * accent + .58 * flame + this.bellow + anger);
     this.brow += ((start + (smirk ? .49 * grin : 0) - .6 * ha + .55 * sniff + (level === 2 ? .56 * hold : 0) - .81 * tense) - this.brow) * response;
-    const narrow = .43 * grin + .55 * ha + (small ? .56 * hold : .29 * snarl) + .33 * release + .16 * accent;
+    const narrow = .57 * anger + .43 * grin + .55 * ha + (small ? .56 * hold : .29 * snarl) + .33 * release + .16 * accent;
     this.squint += (clamp01(narrow) - this.squint) * response;
     this.lip += (clamp01(.86 * grin + .56 * hold + .52 * tense + .4 * start + .24 * sniff) - this.lip) * response;
-    this.sneer += ((laugh ? this.side * grin : (small ? -.65 : .48) * hold) - this.sneer) * response;
+    this.sneer += ((laugh ? this.side * grin : (small ? -.65 : .48) * hold + .42 * anger) - this.sneer) * response;
     this.veil = Math.max(life.veil, .34 * flame, .54 * beat(t, .59, .66, .76));
-    this.mist = control * Math.max(.87 * bounce, .96 * release, .42 * beat(tap, .7, .86, 1.32));
+    this.mist = control * Math.max(anger, .87 * bounce, .96 * release, .42 * beat(tap, .7, .86, 1.32));
     const flare = Math.max(this.bellow, ha, start, .81 * tense, .45 * hold, sniff, life.flinch, .74 * life.inhale, roar ? .8 : 0);
     const flaring = follow(ms, E.flareMs);
     this.left += (flare * (.96 + .04 * Math.sin(this.clock * 4)) - this.left) * flaring;
     this.right += (flare - this.right) * follow(ms, E.flareMs * 1.19);
     const pupil = Math.max(-1, Math.min(1, .66 * life.dilation + .9 * start + .4 * hold + .27 * sniff
-      - .97 * flame - .74 * accent - .39 * release + .06 * Math.sin(2.1 * this.clock)));
+      - 1.25 * anger - .97 * flame - .74 * accent - .39 * release + .06 * Math.sin(2.1 * this.clock)));
     this.pupil += (pupil - this.pupil) * follow(ms, pupil < this.pupil ? E.irisCloseMs : E.irisOpenMs);
 
     const jawBeat = small ? beat(t, .1, .26, .62) : strong ? beat(t, .07, .27, .7, .38) : beat(t, .05, .2, .61, .34);
     const reward = laugh ? (smirk ? .17 : .075) * grin + .9 * ha : scale * (E.jaw[level - 1] ?? 0) * (jawBeat + .56 * double);
     this.displayWeight += (control - this.displayWeight) * follow(ms, E.resetMs);
-    this.jawGoal = Math.max(reward * this.displayWeight, .22 * accent, .105 * sniff, this.bellow);
+    this.jawGoal = Math.max(anger * (.35 + .045 * Math.sin(this.clock * 33)), reward * this.displayWeight, .22 * accent, .105 * sniff, this.bellow);
   }
 
   /** Analytic critically damped hinge. Closing takes longer than opening.
    * The authored roar and the flame take priority over the cheek display. */
-  hinge(ms: number, base: number, scripted: boolean): number {
+  hinge(ms: number, base: number, scripted: boolean, bite?: number): number {
+    if (bite !== undefined && !scripted) {
+      this.jawSpeed = 0;
+      return this.jaw = bite;
+    }
     const goal = scripted ? base : Math.max(base, this.jawGoal);
     const closeMs = this.laughing && this.active ? E.laugh.closeMs : E.jawCloseMs;
     const frequency = 1 / (goal > this.jaw ? E.jawOpenMs : closeMs);

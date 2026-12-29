@@ -35,6 +35,7 @@ export class Reactions {
 
   stop(): void {
     this.echoAt = Infinity;
+    this.dragon.interaction.reset();
     this.dragon.cancelSpit();
     this.dragon.expression.reset();
     this.voice?.stop();

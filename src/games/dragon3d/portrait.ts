@@ -1,5 +1,5 @@
 import { type MeshStandardMaterial, type SkinnedMesh, Vector3 } from 'three';
-import { debugging } from '@/engine/headless';
+import { debugging, t } from '@/engine/headless';
 import { config, scene3d } from './config';
 import { dragonModel } from './assets';
 import { Dragon } from './creature/Dragon';
@@ -7,8 +7,9 @@ import { DragonVoice } from './creature/DragonVoice';
 import { DragonDirector } from './creature/DragonDirector';
 import { FireBreath } from './creature/FireBreath';
 import { lightPerch } from './creature/dragonLight';
+import { dragonPointer } from './gl/dragonPointer';
 import type { Stage } from './gl/Stage';
-import { Plate } from './gl/Label';
+import { Label, Plate } from './gl/Label';
 import { ORDER } from './ui/order';
 import { towardsPlayer } from './creature/headLift';
 import { buildEnvironment } from './gl/materials';
@@ -18,6 +19,7 @@ import { eyePreview, expressionPreview } from './facePreview';
 import { railPreview } from './railPreview';
 import { World } from './world/World';
 
+const touch = debugging('touch');
 const eyes = debugging('eyes');
 const emotions = !eyes && (debugging('emotions') || debugging('streaks'));
 const paws = debugging('paws');
@@ -29,6 +31,7 @@ const compare = !wings && !claws && debugging('scales');
 const breathe = !wings && !claws && !compare && debugging('fire');
 
 function framing() {
+  if (touch) return { x: 0, y: -59, width: 540, height: 304, maxResolution: 4 };
   if (eyes) return { x: 208, y: 33, width: 79, height: 45, maxResolution: 16 };
   if (emotions) return { x: 108, y: -7, width: 407, height: 240, maxResolution: 5 };
   if (paws) return { x: 72, y: 42, width: 378, height: 213, maxResolution: 5 };
@@ -52,7 +55,7 @@ export function showPortrait(stage: Stage): void {
   for (const camera of [stage.camera, stage.worldCamera]) camera.setViewOffset(width, height, x, y, w, h);
   // Frame the flight against the upper valley, clear of the depth mask
   // normally hidden by the reels. Keep the aspect of the moon.
-  if (landing && !paws) stage.worldCamera.setViewOffset(width, height, 85, 0, w * .77, h * .77);
+  if (touch || (landing && !paws)) stage.worldCamera.setViewOffset(width, height, 85, 0, w * .77, h * .77);
   if (wings && !flight) stage.worldCamera.setViewOffset(width, height, 104, 0, w * .68, h * .68);
   const fire = new FireBreath();
   const model = dragonModel();
@@ -60,10 +63,10 @@ export function showPortrait(stage: Stage): void {
   const before = mesh.material as MeshStandardMaterial;
   const dragon = new Dragon(model, fire);
   const after = mesh.material as MeshStandardMaterial;
-  const voice = emotions ? new DragonVoice() : undefined;
+  const voice = emotions || touch ? new DragonVoice() : undefined;
   const director = eyes || wings || claws || breathe || compare ? null : new DragonDirector(dragon, fire, voice);
   const eye = eyes && eyePreview(stage, dragon, mesh.skeleton.bones.find(b => b.name.startsWith('head1'))!, w, h);
-  const show = voice && director && expressionPreview(stage, dragon, director, voice, fire, crop);
+  const show = emotions && voice && director && expressionPreview(stage, dragon, director, voice, fire, crop);
   const replay = landing && director ? railPreview(director) : null;
   const { aim, firstMs, pauseMs } = scene3d.fire.preview;
   let next = firstMs;
@@ -71,15 +74,15 @@ export function showPortrait(stage: Stage): void {
   main.environment = buildEnvironment(renderer);
   const trackLight = lightPerch(main, renderer);
   main.add(fire.light, dragon.group, dragon.mist.mesh, dragon.downwash.mesh, fire.mesh, world.embers);
+  const hint = touch && touchRail(stage);
   let paused = false;
   let time = 0;
-  if (!eyes && !emotions && (wings || claws || landing)) {
+  if (!eyes && !emotions && (wings || claws || landing || touch)) {
     if (wings) {
       dragon.fly([270, 175, 0, 3.51, .16, -.46, -.05]);
       dragon.play('fly', 0);
-    } else if (paws) {
-      // Only the lip fits this crop. Keep the same depth and rail shadow
-      // without clipping the meter labels at either side.
+    } else if (paws || touch) {
+      // Preserve the rail shadow and leave the centre clear for the claws.
       const m = scene3d.nestMeter;
       const board = new Plate(ORDER.meter, { inner: false }).size(m.w, m.h).at(m.x + m.w / 2, m.y);
       board.material.depthTest = true;
@@ -91,7 +94,8 @@ export function showPortrait(stage: Stage): void {
       rail.set(0, 0, true);
       main.add(new ReelFrame().group, rail.group);
     }
-    canvas.addEventListener('pointerdown', () => { paused = !paused; });
+    if (touch && director) dragonPointer(canvas, director, crop);
+    else canvas.addEventListener('pointerdown', () => { paused = !paused; });
   } else if (compare) {
     // Toggle the material on the exact same skinned pose. Capture keeps
     // release reliable even when the pointer leaves the crop.
@@ -151,7 +155,21 @@ export function showPortrait(stage: Stage): void {
       }
       dragon.update(dt);
     }
-    trackLight(dragon.group, claws || landing);
+    if (hint) hint(dragon.interaction.anger > .25);
+    trackLight(dragon.group, claws || landing || touch);
     world.update(dt, fire.glow, dragon.downwash.wind);
   });
+}
+
+/** In the close-up the two ends of the nest rail carry the gesture hints. */
+function touchRail(stage: Stage) {
+  const { x, y, w } = scene3d.nestMeter;
+  const style = { size: 15, fill: ['#fff8d4', '#ffcc67'], maxWidth: 113, zoom: 3, shadow: 1.2 };
+  const left = new Label(style, ORDER.meter + 2).at(x + 69, y);
+  const right = new Label(style, ORDER.meter + 2).at(x + w - 80, y);
+  stage.main.add(left, right);
+  return (angry: boolean) => {
+    left.set(t(angry ? 'preview.careful' : 'preview.touch'));
+    right.set(t(angry ? 'preview.dodge' : 'preview.hold'));
+  };
 }

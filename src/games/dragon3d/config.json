@@ -54,7 +54,14 @@
         "lava": { "color": "#ff7034", "power": 0.9, "from": [240, -940, 145] },
         "shadow": { "span": 704, "resolution": 1024, "compactBelow": 640, "strength": 0.86, "bias": -0.00016, "normalBias": 0.62, "rail": 0.57 }
       },
+      "interaction": {
+        "gazeZ": 330, "gazeTop": 167, "gazeBias": 94, "gazeWidth": 1.36, "aim": 0.94, "focusMs": 1800,
+        "teaseMs": 2400, "holdMs": 720, "swipePx": 54, "swipeMs": 480,
+        "warningMs": 340, "windupMs": 235, "strikeMs": 165, "recoverMs": 590,
+        "cooldownMs": 1350, "reachPx": 103, "stepPx": 56, "fang": [0, 10.8, -0.32]
+      },
       "expression": {
+        "snarl": { "gain": 0.59 }, "snap": { "gain": 0.8 },
         "streak": {
           "laughAt": 3, "cackleAt": 5, "smirkMs": 1160, "snortMs": 675, "snortClipMs": 562,
           "repeatAt": 3, "echoGapMs": 125, "echoAim": [445, 147, 258]

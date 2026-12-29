@@ -1,5 +1,9 @@
 {
   "game.title": "Dragon Hoard 3D",
+  "preview.touch": "TOUCH THE NOSE",
+  "preview.hold": "AND HOLD",
+  "preview.careful": "WATCH OUT",
+  "preview.dodge": "LET GO!",
   "preview.loss": "LOSS {n}",
   "preview.win": "WIN {n}",
   "preview.replay": "REPLAY TAKEOFF",

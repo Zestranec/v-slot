@@ -45,7 +45,7 @@ The sculpt keeps the silhouette of the 2D dragon in `src/games/dragon/art/source
 - `tools/head/paint.py` grows smaller scales by the eyes and larger shields towards the neck. Displacement and wear vary across each scale. Keratin, enamel and wet tissue have different roughness. `build.py` bakes the dense sculpt onto the game mesh, including occlusion in creases, and writes `art/dragon-head.*`.
 - `tools/model/head.mjs` fits the neck and places the sculpt on `head1` and `ago1` using `FRAMES`. Each throat plate takes its skin weights from the triangle underneath it in `tools/model/parts.mjs`.
 - `creature/DragonFace.ts` shades the iris and pupil in sculpt coordinates and the curved corneal reflection in world space. Keep the main camera axis aligned. `creature/dragonLight.ts` uses `scene3d.dragon.light` for the sky, key, moon, lava bounce and shadow settings. The shadow camera follows the body. Only the current layer updates its shadow map. The rail receives the claw shadows between the fill and text passes.
-- In the Vite dev server, open `?game=dragon3d&debug=dragon` to inspect the head at full width. Tap the face to get eye contact. Wait six seconds for the first idle flame. This view uses the same model, lighting and animation as the game and launches without the spin loop.
+- In the Vite dev server, open `?game=dragon3d&debug=dragon` to inspect the head at full width. Tap the face to make the dragon flinch and investigate. Wait six seconds for the first idle flame. This view uses the same model, lighting and animation as the game and launches without the spin loop.
 
 **Fingers.** `fingers.mjs` gives every paw a thumb and a little finger on bones of their own (no clip moves them). `DRAGON_RAW=1 node …/prepare-model.mjs out.glb` writes an uncompressed model for a viewer.
 
@@ -112,7 +112,7 @@ Tune these behaviours in `config.json` under `scene3d.dragon.life`. The timing o
 |---|---|
 | idle | looks around, meets the player's gaze, blinks and exhales mist. First fire after 6 s, later displays every 12–18.5 s of available idle time |
 | quiet for 20 s | settles against the frame, lowers the wings and nearly closes the eyes for a few seconds |
-| tap in idle | turns towards the tap. Touching the head makes it flinch, blink and lean towards the player |
+| pointer in idle | follows motion. A touch on the head makes it recoil and sniff. Repeated teasing provokes a warning and a snap |
 | `spinStart` / `symbolLanding` | watches the reels / the landed egg, then every hatching egg |
 | `anticipationStart` | breathes on the teasing column until it lands; the column catches fire only when the flames reach it (`fire.reach` = share of a particle's life the flight takes) |
 | `reelsStopped` | saves the strongest line for the gaze. Starts a smirk or a laugh on a zero payout, depending on the run. Waits for any transformation and leaves a triggered nest to the feature show |
@@ -140,6 +140,17 @@ The jackpot uses the existing `celebration.max` threshold (175×). It has no sep
 - `JackpotScreen` shakes the world and foreground together. The roar produces a low rumble and the advancing fire gives a sharper impulse. `prefers-reduced-motion: reduce` disables both camera translation and zoom. `lensFlame.ts` shares the breath noise volume and tracks the projected jaw until the front expands across the game canvas. It clears from the centre out, revealing `ui/JackpotTitle` and `ui/GoldRain`. The spinning coins and glints use pooled instanced meshes behind the amount.
 - `art/jackpot.wav` is a 24 kHz mono mix of two original Sound cues (the incoming dragon and a cascade of coins) with the existing `roar.wav` and `spit.wav`. The same mute, unlock and interruption rules as V8 apply.
 - `tests/games/dragon3d-jackpot.test.ts` covers MAX and EPIC routing, tierless banners, the real skeleton at 10 and 60 fps, motion preferences, the cut under cover, the gold reveal and cancellation.
+
+### Playing with the dragon (V11)
+
+Open `?game=dragon3d&lang=ru&debug=touch` in Vite for a close-up without the spin loop. The two hints on the rail change when the dragon growls. The same gestures work on the perch in the game.
+
+- Move across the canvas or drag a finger. The eyes move first and the neck follows. The top and bottom stops apply to the neck only. The first touch near the projected skull elicits a startled blink and sniff.
+- A second touch within 2.4 s draws a warning. A third provokes a bite. Holding on the face adds a provocation every 720 ms until a single snap. Lifting the finger after the warning stops the hold. Quick back-and-forth strokes count on reversal after at least 54 game pixels of travel. Small tremors and stationary hover are harmless.
+- `creature/Interaction.ts` locks the point on the third provocation. Even a burst of taps leaves at least 340 ms for the warning. The jaw opens over 235 ms, then the dragon strikes over 165 ms. The shoulders bring the upper fangs towards the locked point before wrist IK. The step has limited reach and the player can dodge. The protective blink, recoil and cooldown follow the same scene clock.
+- Tune `scene3d.dragon.interaction` in `config.json`. The 24 kHz mono cues `art/snarl.wav` and `art/snap.wav` come from two original Sound effects. The snap layers a grunt beneath the clack, with the peak at jaw closure. Both share the existing voice, audio unlock and mute settings.
+- `gl/dragonPointer.ts` observes primary pointer events in game coordinates and leaves the controls, overlays and spin input alone. The director gives priority to the spin, feature, outcome and flight. This interaction never emits a game event or affects the result history.
+- `tests/games/dragon3d-interaction.test.ts` covers the projected bite and wrist contact at 10 and 60 fps, holds, cancellation, teasing, cooldown and spin interruption.
 
 ### Fire breath
 

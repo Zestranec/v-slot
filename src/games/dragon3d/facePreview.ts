@@ -32,8 +32,7 @@ export function eyePreview(stage: Stage, dragon: Dragon, head: Bone, w: number, 
   canvas.addEventListener('pointermove', follow);
   canvas.addEventListener('pointerdown', e => {
     follow(e);
-    const p = project(point.set(0, 6, 1).applyMatrix4(head.matrixWorld));
-    dragon.notice(p.x, p.y);
+    dragon.flinch();
   });
   return (dt: number) => {
     time += dt / 60;

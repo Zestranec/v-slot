@@ -2,6 +2,7 @@ import { type Group, Vector3 } from 'three';
 import { config, scene3d } from '../config';
 import { gameEvents } from '@/engine/headless';
 import type { Timeline } from '../gl/Timeline';
+import type { Gesture } from './Interaction';
 import type { DragonVoice } from './DragonVoice';
 import type { Dragon } from './Dragon';
 import type { Pose } from './flight';
@@ -52,6 +53,7 @@ export class DragonDirector {
 
   constructor(private dragon: Dragon, private fire: FireBreath, voice?: DragonVoice) {
     this.reactions = new Reactions(dragon, voice);
+    dragon.interaction.cue = name => { void voice?.play(name, 1); };
     const on = gameEvents.on.bind(gameEvents);
     on('spinStart', ({ turbo, quick }) => {
       this.interruptIdle();
@@ -159,6 +161,7 @@ export class DragonDirector {
   get busy(): boolean { return this.feature || this.dragon.spitting; }
   holds(ticket: number): boolean { return this.flight === ticket; }
   take(load = false): number {
+    this.dragon.interaction.reset();
     this.dragon.stopBreath();
     if (load) this.dragon.play('idle', .18);
     else this.dragon.play('fly', .25);
@@ -230,12 +233,13 @@ export class DragonDirector {
     this.dragon.interruptIdle();
   }
 
-  /** The player tapped somewhere: the dragon glances there. */
-  notice(x: number, y: number): void {
+  release(): void { this.dragon.interaction.release(); }
+
+  notice(x: number, y: number, kind: Gesture = 'tap'): void {
     if (this.spinning || this.feature || this.dragon.flying || this.dragon.expression.active) return;
     if (!this.ambient && (this.dragon.breathing || this.dragon.roaring)) return;
     this.interruptIdle();
-    this.dragon.notice(x, y);
+    this.dragon.interaction.notice(x, y, kind);
     this.glanced = true;
     this.gazeIn = scene3d.dragon.life.focusMs;
     this.idleIn = Math.max(this.idleIn, this.gazeIn);
@@ -249,7 +253,7 @@ export class DragonDirector {
     const busy = this.spinning || this.feature || this.dragon.flying;
     this.reactions.update(ms);
     this.dragon.update(dt, busy);
-    if (busy || this.dragon.breathing || this.dragon.roaring || this.dragon.expression.active) return;
+    if (busy || this.dragon.interaction.active || this.dragon.breathing || this.dragon.roaring || this.dragon.expression.active) return;
     this.ambient = false;
     if (this.dragon.resting) {
       if (this.dozing) return;

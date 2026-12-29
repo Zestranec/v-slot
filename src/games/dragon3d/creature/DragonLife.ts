@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { scene3d } from '../config';
+import { config, scene3d } from '../config';
 import { clamp01, easeInOut } from '../gl/Timeline';
 
 const L = scene3d.dragon.life;
@@ -27,7 +27,7 @@ export class Attention {
     this.neck.copy(start);
   }
 
-  update(ms: number, target: Vector3, fire: boolean, interest: number, eyeTarget = target): void {
+  update(ms: number, target: Vector3, fire: boolean, interest: number, eyeTarget = target, tracking = false): void {
     this.eyes.lerp(eyeTarget, follow(ms, L.eyeMs));
     if (fire) {
       this.head.lerp(target, follow(ms, L.fireAimMs));
@@ -38,7 +38,8 @@ export class Attention {
       // dipping into the reels. Limit only the neck, never a fire target.
       const { top, near, downSlope } = L.gazeLimits;
       const goal = this.safe.copy(this.eyes);
-      goal.y = Math.min(goal.y, -top);
+      goal.y = Math.min(goal.y, tracking ? -scene3d.dragon.interaction.gazeTop : -top);
+      if (tracking) goal.y = Math.max(goal.y, -config.reelOffsetY! * 2);
       goal.z = Math.max(goal.z, near + (-goal.y - top) * downSlope);
       this.neck.lerp(goal, k);
       this.head.lerp(this.neck, k);

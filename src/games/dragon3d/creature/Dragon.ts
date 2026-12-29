@@ -2,7 +2,8 @@ import {
   AnimationMixer, DoubleSide, Group, LoopOnce, type AnimationAction, type Bone, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
   Vector3,
 } from 'three';
-import { config, scene3d } from '../config';
+import { Interaction } from './Interaction';
+import { scene3d } from '../config';
 import type { DragonModel } from '../assets';
 import { mapGrowth } from './growth';
 import { splitWings } from './wingMembrane';
@@ -53,6 +54,7 @@ export class Dragon {
   private lookGoal = new Vector3();
   private aim = scene3d.dragon.gaze;
   private aimGoal = scene3d.dragon.gaze;
+  readonly interaction: Interaction;
   readonly expression = new Expression();
   private jawHeat = 0;
   cameraAim = 0;
@@ -116,6 +118,7 @@ export class Dragon {
     this.mixer.addEventListener('finished', () => this.play('idle'));
     const [x, y, z] = L.firstLook;
     this.lookGoal.set(x, -y, z);
+    this.interaction = new Interaction(this.head, this.life, this.expression, this.lookGoal);
     this.attention = new Attention(this.lookGoal);
   }
 
@@ -153,20 +156,10 @@ export class Dragon {
   get resting(): boolean { return this.life.resting; }
   get roaring(): boolean { return this.current === 'roar'; }
 
-  /** Match the hit area to the current projected skull, including after a head turn. */
-  notice(x: number, y: number): void {
-    const p = this.snout.set(0, 6, 1).applyMatrix4(this.head.matrixWorld);
-    const { width, height } = config.canvas;
-    const d = scene3d.cameraDistance;
-    const k = d / (d - p.z);
-    const dx = x - (width / 2 + (p.x - width / 2) * k);
-    const dy = y - (height / 2 - (p.y + height / 2) * k);
-    const [rx, ry] = L.headHit;
-    const hit = (dx / (rx * k)) ** 2 + (dy / (ry * k)) ** 2 <= 1;
-    this.expression.reset(hit);
-    this.life.wake(hit);
-    if (hit) this.meetEyes();
-    else this.lookGoal.set(x, -y, 260);
+  /** The eye close-up has a separate camera and look target. */
+  flinch(): void {
+    this.life.wake(true);
+    this.expression.reset(true);
   }
 
   meetEyes(): void {
@@ -230,18 +223,19 @@ export class Dragon {
     const perched = this.current === 'idle' && (!this.pose || !!this.rail?.paws[0].planted);
     const life = this.life;
     life.update(ms, perched, !!b, busy || this.expression.active);
-    const face = this.expression;
+    const face = this.expression, touch = this.interaction;
+    touch.update(ms, perched && !busy && !b && !face.active && !this.pose);
     const warm = b ? Math.max(0, Math.min(1, 1 + (b.age - b.windup) / scene3d.fire.jet.preheatMs)) : 0;
     this.jawHeat = Math.max(warm * warm, this.jawHeat * .85 ** dt);
     const heat = Math.max(this.jawHeat, this.fire.glow);
-    face.update(ms, life, perched, heat, !!b, this.roaring);
+    face.update(ms, life, perched, heat, !!b, this.roaring, touch.anger);
     // Fixate the win during the intake, then let the eyes catch the jet.
     const peek = b?.spit && b.age < b.windup * .45;
     const target = face.target(this.lookGoal, perched && (!b || !!peek));
-    this.attention.update(ms, b ? this.lookGoal : target, !!b, life.interest, target);
+    this.attention.update(ms, b ? this.lookGoal : target, !!b, life.interest, target, touch.active);
     this.rig.pose(life, face.heave);
     // the roar clip throws the head back by itself: let it, unless there is fire to aim
-    this.aimGoal = b ? 1 : this.cameraAim || (perched ? d.gaze + (L.engagedAim - d.gaze) * life.interest : 0);
+    this.aimGoal = b ? 1 : this.cameraAim || (touch.active ? d.interaction.aim : perched ? d.gaze + (L.engagedAim - d.gaze) * life.interest : 0);
     this.aim += (this.aimGoal - this.aim) * Math.min(1, dt * 0.1);
     // the roar rears up: step back and down so the head stays on screen
     const rear = this.current === 'roar' ? d.roarDrop : 0;
@@ -252,17 +246,19 @@ export class Dragon {
     this.group.scale.setScalar(scale);
     this.lift.value += ((perched || !this.pose ? d.headLift : 0) - this.lift.value) * Math.min(1, dt * 0.2);
     this.flight.after(this.group, this.rail);
-    this.grip.update(dt, !this.pose, life.squeeze, life.shift, this.rail);
     aimChain(this.chain, this.attention.head, this.aim);
     this.head.rotateY(L.headTilt * life.tilt + (b ? 0 : face.tilt));
     if (!b && !this.roaring) this.head.rotateX(face.pitch + d.expression.roar.headLift * face.bellow * (1 - .85 * this.cameraAim));
+
+    touch.reach(this.group);
+    this.grip.update(dt, !this.pose, life.squeeze, life.shift, this.rail);
 
     // Fly with the jaw mostly shut between breaths. Keep the roar and
     // the aimed jet free to open the full hinge.
     const resting = face.active ? .08 : L.exhaleJaw;
     const gape = b?.spit ? .37 + .63 * b.power : 1;
     const open = b && b.age < b.ms + b.windup ? gape : this.roaring ? 0 : this.pose ? .09 : resting * life.exhale;
-    const jaw = face.hinge(ms, open, !!b || this.roaring) * (1 - this.cameraAim * (1 - J.jawScale));
+    const jaw = face.hinge(ms, open, !!b || this.roaring, touch.jaw) * (1 - this.cameraAim * (1 - J.jawScale));
     const relax = Math.max(life.jawRelax, this.flight.weight * .89 * (1 - jaw));
     this.jaw.rotation.x += (L.jawRestAngle - this.jaw.rotation.x) * relax;
     this.jaw.rotateOnAxis(X, -jaw * d.jawAngle);
@@ -275,7 +271,7 @@ export class Dragon {
     const lamp = this.head.localToWorld(this.snout.set(0, 10.1, -1.92));
     if (lit) lamp.lerp(this.mouth(), .74);
     this.fire.warmMouth(lamp, this.jawHeat + J.firelight * lit);
-    this.face.update(this.attention.eyes, life, face, Math.min(1, this.aim / d.gaze), heat, lit);
+    this.face.update(this.attention.eyes, life, face, Math.min(1, this.aim / d.gaze), heat, lit + .31 * touch.anger);
     this.mist.update(ms, this.face, this.lift.value, perched && !b ? Math.max(life.exhale, face.mist) : 0);
 
     if (b?.onHit && b.age > b.windup + b.shape.life * 1000 * scene3d.fire.reach) {
