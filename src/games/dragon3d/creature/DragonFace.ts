@@ -118,6 +118,7 @@ const eyes = /* glsl */ `
 `;
 
 export class DragonFace {
+  readonly sculpt: Matrix4;
   private eyes = new Vector4(0, 0, 0, 0);
   private eyeToWorld = new Matrix3();
   private world = new Matrix4();
@@ -129,7 +130,7 @@ export class DragonFace {
     const skin = body.material as MeshStandardMaterial;
     const before = skin.onBeforeCompile;
     const inverse = body.skeleton.boneInverses[body.skeleton.bones.indexOf(head)];
-    const toSculpt = headToSculpt.clone().multiply(inverse).multiply(body.bindMatrix);
+    const toSculpt = this.sculpt = headToSculpt.clone().multiply(inverse).multiply(body.bindMatrix);
     const packed = new Matrix3().setFromMatrix4(toSculpt).invert();
     skin.onBeforeCompile = (shader, renderer) => {
       before.call(skin, shader, renderer);

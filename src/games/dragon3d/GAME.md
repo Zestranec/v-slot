@@ -63,6 +63,15 @@ In Vite open `?game=dragon3d&debug=scales`. Hold the mouse or a finger on the po
 - Treat these files as linear data. Red and green hold tangent normal X and Y. Blue combines height, cavity shading and pigment. Alpha controls gloss with coat weight and roughness. Leave the data unpremultiplied and set both axes to repeat.
 - `tests/games/dragon3d-skin.test.ts` checks the material files, sampler settings, mask, retained GLB maps and animation uniforms. For the glowing jaw, inspect `?game=dragon3d&debug=fire`.
 
+### Wing membranes, horns and claws
+
+In Vite open `?game=dragon3d&debug=wings` for slow flight against the moon or `?game=dragon3d&debug=claws` for a close-up of both front paws on the rail. Tap to pause or resume either view. Use `?game=dragon3d&debug=scales` for the six horns and the earlier skin comparison.
+
+- `creature/wingMembrane.ts` separates 650 triangles across four mirrored pairs of atlas islands at load time. The two meshes share their vertex data, skeleton and bind transform. The opaque parts still cast shadows. The membranes receive shadows and use one double-sided transparent pass with depth testing and no depth writes. The original alpha test cuts out the torn edges before the shader applies variable opacity.
+- The skin between the wing fingers bows with the vertical speed of each wingtip in the dragon's local frame. Every boundary vertex stays pinned. `scene3d.dragon.wings` controls minimum face-on opacity, backlight transmission and vessel contrast.
+- `creature/growth.ts` maps the three mirrored pairs of horns onto the centre lines in `tools/head/shape.py`. Each claw follows its terminal joint. A signed attribute stores the distance along the shaft, radial direction and mask. The shader wraps a common grain around the shaft and softens growth rings on the smoother claws. If the rig changes, update the centre lines, finger names and atlas outlines together and rerun `tests/games/dragon3d-skin.test.ts`.
+- Run `node src/games/dragon3d/tools/pack-wings.cjs` with `sharp` installed to reproduce both WebP files from the seeded generator. The RGB channels of `webbing.webp` encode vessels, thickness and fibres. In `sheath.webp` they encode longitudinal grain, growth rings and surface wear. Both maps use linear data with the top row at V=0. Only the sheath repeats along U.
+
 ### Breathing, gaze and touch
 
 Tune these behaviours in `config.json` under `scene3d.dragon.life`. The timing of idle displays lives in `scene3d.idle`. Durations use game time in milliseconds.

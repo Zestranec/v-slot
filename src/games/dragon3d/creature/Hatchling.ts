@@ -5,6 +5,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { dragonModel, symbolTexture } from '../assets';
 import { scene3d } from '../config';
 import { clamp01, easeOutBack } from '../gl/Timeline';
+import { WING } from './wingMembrane';
 import { EGG, eggShell } from './eggShell';
 
 const H = scene3d.hatch;
@@ -47,6 +48,7 @@ export class Hatchling extends Group {
       if (o.name.startsWith('head1')) this.head = o;
       const m = o as Mesh;
       if (!m.isMesh) return;
+      if (m.name === WING) { m.receiveShadow = false; return; } // share the thin film on the cloned skeleton
       m.material = skin = new MeshStandardMaterial().copy(m.material as MeshStandardMaterial); // small silhouette, no coat or lift
       m.castShadow = m.receiveShadow = false; // keep the hatch show out of the perch shadow map
     });

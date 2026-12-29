@@ -13,3 +13,8 @@ https://creativecommons.org/publicdomain/zero/1.0/
 The game uses resized, packed surface normals, pigmentation, height, occlusion,
 coat weight and roughness. The original textures and licence remain available
 in the free 1K PBR ZIP download on each material page.
+
+art/webbing.webp and art/sheath.webp
+Procedural material maps generated for this adaptation with
+src/games/dragon3d/tools/pack-wings.cjs. The wing panels use the UV layout
+of the Red Dragon model credited above.

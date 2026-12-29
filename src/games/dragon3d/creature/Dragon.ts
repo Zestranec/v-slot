@@ -4,6 +4,8 @@ import {
 } from 'three';
 import { config, scene3d } from '../config';
 import type { DragonModel } from '../assets';
+import { mapGrowth } from './growth';
+import { splitWings } from './wingMembrane';
 import { keratin } from './dragonSkin';
 import { DragonFace } from './DragonFace';
 import { DragonLife, Attention } from './DragonLife';
@@ -56,6 +58,7 @@ export class Dragon {
   /** Head and neck are drawn over the reels while the dragon sits on its perch, px. */
   private lift: { value: number };
   private grip: PawGrip;
+  private wings?: ReturnType<typeof splitWings>;
 
   constructor(gltf: DragonModel, private fire: FireBreath) {
     const d = scene3d.dragon;
@@ -83,7 +86,11 @@ export class Dragon {
     this.face = new DragonFace(body!, this.head);
     this.rig = new Perch(bone, this.head, this.jaw, this.chain.slice(0, 2).map(b => b.bone));
     this.skin.envMapIntensity = 0.36;
-    if (gltf.scales) this.skin = body!.material = keratin(this.skin, gltf.scales);
+    if (gltf.scales && gltf.sheath) {
+      mapGrowth(body!, this.face.sculpt);
+      this.skin = body!.material = keratin(this.skin, gltf.scales, gltf.sheath);
+    }
+    if (gltf.webbing) this.wings = splitWings(body!, gltf.webbing);
     this.group.add(gltf.scene);
     this.grip = new PawGrip(gltf.scene);
     this.group.scale.setScalar(d.scale);
@@ -210,6 +217,7 @@ export class Dragon {
     this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 0.22);
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);
+    this.wings?.(dt, this.group);
     const warm = b ? Math.max(0, Math.min(1, 1 + (b.age - d.jawMs) / scene3d.fire.jet.preheatMs)) : 0;
     this.jawHeat = Math.max(warm * warm, this.jawHeat * .85 ** dt);
     const heat = Math.max(this.jawHeat, this.fire.glow);
