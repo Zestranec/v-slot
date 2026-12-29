@@ -85,7 +85,11 @@ export function lightPerch(main: Scene, renderer: WebGLRenderer, over?: Scene) {
     const onStage = body.visible && body.parent === main;
     key.shadow.autoUpdate = onStage;
     shadow.visible = onStage && railVisible;
-    if (orbit) orbit.shadow.autoUpdate = body.visible && body.parent === over;
+    if (orbit) {
+      orbit.shadow.autoUpdate = body.visible && body.parent === over;
+      const close = Math.max(0, Math.min(1, (body.position.z - scene3d.victory.rz) / 480));
+      orbit.intensity = 2.5 + 2.8 * close;
+    }
     // Translate source and target equally. Light direction on the rest of
     // the field stays fixed even during the dive and the rush at the camera.
     const active = onStage || !orbit ? key : orbit;

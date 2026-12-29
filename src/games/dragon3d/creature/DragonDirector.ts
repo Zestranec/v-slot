@@ -12,6 +12,7 @@ import type { FireBreath } from './FireBreath';
 
 const { reelOffsetX: RX, reelWidth: RW, cellHeight: CH, reelAreaWidth: AW, reelAreaHeight: AH } = config;
 const RY = config.reelOffsetY!;
+const lens = new Vector3(config.canvas.width / 2, -config.canvas.height / 2, scene3d.cameraDistance);
 
 export const cellCenter = (reel: number, row: number, z = 0) =>
   new Vector3(RX + reel * RW + config.symbol.width / 2, -(RY + row * CH + config.symbol.height / 2), z);
@@ -147,6 +148,13 @@ export class DragonDirector {
   private flight = 0;
   get current(): number { return this.flight; }
   get pose(): Pose { return this.dragon.at; }
+  get mouth(): Vector3 { return this.dragon.mouth(); }
+  trackCamera(weight: number, roar = false): void {
+    this.dragon.cameraAim = weight;
+    if (weight) this.dragon.lookAt(lens);
+    if (roar) this.dragon.expression.roar();
+  }
+
   /** Let the initial spit leave the mouth before a quick victory takeoff. */
   get busy(): boolean { return this.feature || this.dragon.spitting; }
   holds(ticket: number): boolean { return this.flight === ticket; }

@@ -3,6 +3,8 @@
   "preview.loss": "ПРОИГРЫШ {n}",
   "preview.win": "ПОБЕДА {n}",
   "preview.replay": "ПОВТОРИТЬ ВЗЛЁТ",
+  "preview.jackpot": "ПОВТОРИТЬ ДЖЕКПОТ",
+  "celebration.jackpot": "ДЖЕКПОТ",
   "preview.pause": "ПАУЗА",
   "preview.resume": "ДАЛЬШЕ",
   "symbol.wild": "Вайлд",

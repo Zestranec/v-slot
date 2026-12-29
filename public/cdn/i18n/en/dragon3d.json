@@ -3,6 +3,8 @@
   "preview.loss": "LOSS {n}",
   "preview.win": "WIN {n}",
   "preview.replay": "REPLAY TAKEOFF",
+  "preview.jackpot": "REPLAY JACKPOT",
+  "celebration.jackpot": "JACKPOT",
   "preview.pause": "PAUSE",
   "preview.resume": "RESUME",
   "symbol.wild": "Wild",

@@ -112,6 +112,7 @@ export const eyes = /* glsl */ `
     iris *= .48 + .52 * smoothstep(.0, .068, aperture);
     iris = mix(vec3(.006, .0014, .001), iris, smoothstep(-aa, aa, slit));
 
+    iris += uCharge * vec3(2.4,.51,.018) * smoothstep(.01,.08,slit) * (1. - smoothstep(.39,.66,r));
     vec3 eyeN = normalize(uEyeToWorld * vec3(side * socket.x, socket.yz));
     vec3 eyeV = normalize(vViewPosition);
     vec3 ray = reflect(-eyeV, eyeN);

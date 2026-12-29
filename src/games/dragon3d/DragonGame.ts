@@ -177,6 +177,8 @@ export class DragonGame {
       this.breath.update(dt);
       this.world.update(dt, this.fire.glow, this.director.downwash.wind);
       parts.forEach(p => p.update(dt));
+      winBox.frameJackpot(this.victory.jackpot.active, this.victory.jackpot.hiding);
+      if (this.victory.jackpot.active) this.celebration.group.visible = false;
     });
     keepScreenAwake(); // a running game must not let the device sleep
     installQaHooks({

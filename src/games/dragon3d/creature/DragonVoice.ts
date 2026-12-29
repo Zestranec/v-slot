@@ -4,9 +4,10 @@ import chuckle from '../art/chuckle.wav?url';
 import spit from '../art/spit.wav?url';
 import roar from '../art/roar.wav?url';
 import cackle from '../art/cackle.wav?url';
+import jackpot from '../art/jackpot.wav?url';
 
 const E = scene3d.dragon.expression;
-const clips = { laugh: chuckle, spit, roar, cackle };
+const clips = { laugh: chuckle, spit, roar, cackle, jackpot };
 type Cue = keyof typeof clips;
 
 /** A single voice for the adult. Decode off the critical loading path.

@@ -19,13 +19,14 @@ const headToSculpt = sculptToHead.clone().invert();
 const eyeUniforms = /* glsl */ `
   uniform mat3 uEyeToWorld;
   uniform vec3 uSun;
-  uniform float uFlame;
+  uniform float uFlame, uCharge;
 `;
 export class DragonFace {
   readonly sculpt: Matrix4;
   private eyes = new Vector4(0, 0, 0, 0);
   private eyeToWorld = new Matrix3();
   private world = new Matrix4();
+  private charge = { value: 0 };
   private flame = { value: 0 };
   private other = new Vector4(0, 0, 0, 0);
   private flare = new Vector4(0, 0, 0, 0);
@@ -45,7 +46,7 @@ export class DragonFace {
         uEyes: { value: this.eyes }, uOtherEye: { value: this.other },
         uFlare: { value: this.flare }, uExpression: { value: this.expression },
         uFaceShape: { value: new Vector2(scene3d.dragon.expression.brow, scene3d.dragon.expression.curl) },
-        uEyeToWorld: { value: this.eyeToWorld }, uFlame: this.flame,
+        uEyeToWorld: { value: this.eyeToWorld }, uFlame: this.flame, uCharge: this.charge,
         uSun: { value: new Vector3().fromArray(scene3d.dragon.light.key.from).normalize() },
       });
       const declarations = 'uniform mat4 uSculpt; uniform mat3 uPacked; uniform vec2 uFaceShape;\n';
@@ -58,7 +59,7 @@ export class DragonFace {
     };
   }
 
-  update(target: Vector3, life: DragonLife, motion: Expression, tracking: number, flame: number): void {
+  update(target: Vector3, life: DragonLife, motion: Expression, tracking: number, flame: number, charge = 0): void {
     // The target moves ahead of the neck. As the head catches up, the eyes
     // naturally recentre. Mirror the horizontal offset on the opposite cheek.
     const gaze = this.head.worldToLocal(this.local.copy(target)).applyMatrix4(headToSculpt);
@@ -77,6 +78,7 @@ export class DragonFace {
     this.flare.set(motion.left, motion.right, motion.lip, motion.jaw);
     this.eyeToWorld.setFromMatrix4(this.world.multiplyMatrices(this.head.matrixWorld, sculptToHead));
     this.flame.value = flame;
+    this.charge.value = charge;
   }
 
   nostril(side: number, out: Vector3): Vector3 {

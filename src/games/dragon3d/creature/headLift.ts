@@ -1,7 +1,17 @@
-import { BufferAttribute, type Bone, type Material, type SkinnedMesh, Vector3 } from 'three';
+import { BufferAttribute, type Bone, type Group, type Material, type SkinnedMesh, Vector3 } from 'three';
 import { config, scene3d } from '../config';
 
 const eye = new Vector3(config.canvas.width / 2, -config.canvas.height / 2, scene3d.cameraDistance);
+
+/** Pull the projected jaw gently towards the lens axis while leaving
+ * a little sway from the actual stroke and recoil of the neck. */
+export function frameMouth(group: Group, mouth: Vector3, weight: number): void {
+  const scale = 1 - mouth.z / eye.z;
+  const height = -eye.y - scene3d.victory.jackpot.centreY;
+  group.position.x += (eye.x - mouth.x) * weight * .91;
+  group.position.y += (eye.y + height * scale - mouth.y) * weight * .91;
+  group.updateMatrixWorld(true);
+}
 
 /** Same place on the screen, `px` closer to the player. */
 export function towardsPlayer(p: Vector3, px: number): Vector3 {

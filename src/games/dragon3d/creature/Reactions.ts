@@ -70,6 +70,10 @@ export class Reactions {
     void this.voice?.play('spit', this.fast ? 1.26 : echo ? .89 : 1, E.spit.power[level - 1]);
   }
 
+  jackpot(): void {
+    void this.voice?.play('jackpot', 1);
+  }
+
   roar(): void {
     this.echoAt = Infinity;
     this.dragon.expression.roar();

@@ -122,6 +122,13 @@ export class FireParticles {
     this.mesh.visible = false;
   }
 
+  clear(): void {
+    this.until = this.next = 0;
+    this.attrs[2].array.fill(0);
+    this.attrs[2].needsUpdate = true;
+    this.mesh.visible = false;
+  }
+
   update(time: number): void {
     this.clock.value = time;
     this.mesh.visible = time < this.until;

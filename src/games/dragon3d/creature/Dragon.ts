@@ -18,7 +18,7 @@ import { FlightRig } from './FlightRig';
 import type { Contact } from './railPass';
 import type { Pose } from './flight';
 import { moonRim } from './moonRim';
-import { liftHead, towardsPlayer } from './headLift';
+import { frameMouth, liftHead, towardsPlayer } from './headLift';
 import { PawGrip } from './PawGrip';
 import type { FireBreath, JetShape } from './FireBreath';
 
@@ -27,7 +27,7 @@ type Clip = 'idle' | 'roar' | 'fly';
 interface Breath { spit?: boolean; windup: number; target: () => Vector3; ms: number; age: number; power: number; shape: JetShape; onHit?: () => void }
 
 const X = new Vector3(1, 0, 0);
-const L = scene3d.dragon.life;
+const L = scene3d.dragon.life, J = scene3d.victory.jackpot;
 
 /**
  * The rigged dragon hanging on the reel frame by its front paws (`PawGrip`). Authored clips (idle / roar / fly)
@@ -55,6 +55,7 @@ export class Dragon {
   private aimGoal = scene3d.dragon.gaze;
   readonly expression = new Expression();
   private jawHeat = 0;
+  cameraAim = 0;
   private breath: Breath | null = null;
   private mouthAt = new Vector3();
   private snout = new Vector3();
@@ -240,7 +241,7 @@ export class Dragon {
     this.attention.update(ms, b ? this.lookGoal : target, !!b, life.interest, target);
     this.rig.pose(life, face.heave);
     // the roar clip throws the head back by itself: let it, unless there is fire to aim
-    this.aimGoal = b ? 1 : perched ? d.gaze + (L.engagedAim - d.gaze) * life.interest : 0;
+    this.aimGoal = b ? 1 : this.cameraAim || (perched ? d.gaze + (L.engagedAim - d.gaze) * life.interest : 0);
     this.aim += (this.aimGoal - this.aim) * Math.min(1, dt * 0.1);
     // the roar rears up: step back and down so the head stays on screen
     const rear = this.current === 'roar' ? d.roarDrop : 0;
@@ -254,23 +255,27 @@ export class Dragon {
     this.grip.update(dt, !this.pose, life.squeeze, life.shift, this.rail);
     aimChain(this.chain, this.attention.head, this.aim);
     this.head.rotateY(L.headTilt * life.tilt + (b ? 0 : face.tilt));
-    if (!b && !this.roaring) this.head.rotateX(face.pitch + d.expression.roar.headLift * face.bellow);
+    if (!b && !this.roaring) this.head.rotateX(face.pitch + d.expression.roar.headLift * face.bellow * (1 - .85 * this.cameraAim));
 
     // Fly with the jaw mostly shut between breaths. Keep the roar and
     // the aimed jet free to open the full hinge.
     const resting = face.active ? .08 : L.exhaleJaw;
     const gape = b?.spit ? .37 + .63 * b.power : 1;
     const open = b && b.age < b.ms + b.windup ? gape : this.roaring ? 0 : this.pose ? .09 : resting * life.exhale;
-    const jaw = face.hinge(ms, open, !!b || this.roaring);
+    const jaw = face.hinge(ms, open, !!b || this.roaring) * (1 - this.cameraAim * (1 - J.jawScale));
     const relax = Math.max(life.jawRelax, this.flight.weight * .89 * (1 - jaw));
     this.jaw.rotation.x += (L.jawRestAngle - this.jaw.rotation.x) * relax;
     this.jaw.rotateOnAxis(X, -jaw * d.jawAngle);
     if (!b && !this.roaring) this.jaw.rotateZ(face.sneer * jaw * .046);
     this.group.updateMatrixWorld(true);
+    if (this.cameraAim > 0) frameMouth(this.group, this.mouth(), this.cameraAim);
     this.wings?.(dt, this.group);
     this.downwash.update(ms, this.group, this.rail);
-    this.fire.warmMouth(this.head.localToWorld(this.snout.set(0, 10.1, -1.92)), this.jawHeat);
-    this.face.update(this.attention.eyes, life, face, Math.min(1, this.aim / d.gaze), heat);
+    const lit = this.cameraAim * Math.max(this.jawHeat, face.bellow * .38);
+    const lamp = this.head.localToWorld(this.snout.set(0, 10.1, -1.92));
+    if (lit) lamp.lerp(this.mouth(), .74);
+    this.fire.warmMouth(lamp, this.jawHeat + J.firelight * lit);
+    this.face.update(this.attention.eyes, life, face, Math.min(1, this.aim / d.gaze), heat, lit);
     this.mist.update(ms, this.face, this.lift.value, perched && !b ? Math.max(life.exhale, face.mist) : 0);
 
     if (b?.onHit && b.age > b.windup + b.shape.life * 1000 * scene3d.fire.reach) {
@@ -284,6 +289,6 @@ export class Dragon {
   /** Where the open mouth is seen (with the lift): the fire starts there. */
   mouth(): Vector3 {
     const [x, y, z] = scene3d.dragon.mouth;
-    return towardsPlayer(this.head.localToWorld(this.mouthAt.set(x, y, z)), this.lift.value);
+    return towardsPlayer(this.head.localToWorld(this.mouthAt.set(x, y, z - J.throat * this.cameraAim * this.expression.jaw)), this.lift.value);
   }
 }

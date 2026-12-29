@@ -148,7 +148,7 @@ export class WinBox3D implements WinBoxPort {
       this.pose();
       if (this.away === 0 && this.big && this.seg >= this.plan.length) this.close();
     }
-    if (this.awayGoal > 0 && this.tier >= 0) this.shower(dt);
+    if (this.awayGoal > 0 && this.tier >= 0 && WIN_TIERS[this.tier] !== 'max') this.shower(dt);
     if (this.pop < POP_MS) {
       this.pop = Math.min(this.pop + ms, POP_MS);
       const p = this.pop / POP_MS;
@@ -156,6 +156,12 @@ export class WinBox3D implements WinBoxPort {
       label?.scale.setScalar(1 + 0.6 * (1 - p) ** 2 * Math.cos(p * Math.PI * 2.5));
     }
     this.coins.update(dt);
+  }
+
+  frameJackpot(active: boolean, hiding: boolean): void {
+    this.group.visible = !hiding;
+    this.title.visible = !active && this.away > 0;
+    if (active) this.coins.mesh.visible = false;
   }
 
   private count(ms: number): void {
@@ -185,7 +191,8 @@ export class WinBox3D implements WinBoxPort {
     this.awayGoal = 1;
     this.pop = 0;
     this.tiers.forEach((l, k) => { l.visible = k === i; });
-    this.coins.fountain(this.stage.x, this.stage.y, S.burst[i], 1.15);
+    if (WIN_TIERS[i] === 'max') this.coins.clear();
+    else this.coins.fountain(this.stage.x, this.stage.y, S.burst[i], 1.15);
     gameEvents.emit('winTier', { category: WIN_TIERS[i] });
   }
 

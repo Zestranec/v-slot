@@ -97,6 +97,16 @@ export class FireBreath {
     this.lightAt.z += 90;
   }
 
+  /** A cut away from a near-camera blast must also retire detached particles. */
+  clear(): void {
+    this.gas.clear();
+    this.plume.clear();
+    this.sparks.clear();
+    this.carry.fill(0);
+    this.power = this.glow = this.light.intensity = this.mouthLight.intensity = 0;
+    this.last = -Infinity;
+  }
+
   /** Called once before any emitters. Let the detached front and embers
    * finish their own flight, including if an idle display is interrupted. */
   update(dt: number): void {

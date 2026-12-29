@@ -70,6 +70,12 @@ export class FlameJet {
     this.update(time);
   }
 
+  clear(): void {
+    this.first = this.last = -Infinity;
+    this.next = 0;
+    this.mesh.visible = false;
+  }
+
   update(time: number): void {
     const start = (time - this.last) / this.flight;
     const end = Math.min(1 + F.jet.afterglow, (time - this.first) / this.flight);

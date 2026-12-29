@@ -7,6 +7,7 @@ import type { Stage } from '../gl/Stage';
 import type { DragonDirector } from './DragonDirector';
 import type { FireBreath } from './FireBreath';
 import { flightPose, orbitPose, type Pose } from './flight';
+import { Jackpot } from './Jackpot';
 import { Inferno } from './Inferno';
 
 const V = scene3d.victory, I = V.inferno;
@@ -22,7 +23,7 @@ const FIRE_ORDER = { main: 60, show: 17 };
  * tiers get an aerial breath without restarting the board effect.
  */
 export class VictoryFlight {
-  private state: 'home' | 'takeoff' | 'pass' | 'circle' | 'return' = 'home';
+  private state: 'home' | 'takeoff' | 'pass' | 'charge' | 'circle' | 'return' = 'home';
   private ticket = -1;
   private turn = 0;
   private pending = false;
@@ -31,13 +32,25 @@ export class VictoryFlight {
   /** 1 = above the screen, 0 = on the circle. */
   private high = 1;
   private fireDue = false;
+  readonly jackpot: Jackpot;
+  private closing = false;
+  private chargeDue = false;
+  private untieredMax = false;
   private time = new Timeline();
   private ahead = new Vector3();
 
   constructor(private director: DragonDirector, private fire: FireBreath, private stage: Stage) {
+    this.jackpot = new Jackpot(director);
     stage.over.add(this.inferno.mesh);
-    gameEvents.on('win', ({ category }) => { if (category) this.queue(); });
-    gameEvents.on('winTier', () => {
+    gameEvents.on('win', ({ category }) => {
+      // Holding SPIN can change turbo after spinStart. A regular counter
+      // announces BIG before takeoff ends, while fast banners emit no tiers.
+      this.untieredMax = category === 'max';
+      if (category) this.queue();
+    });
+    gameEvents.on('winTier', ({ category }) => {
+      this.untieredMax = false;
+      if (category === 'max') return this.queue(true);
       if (this.state === 'home') this.queue(); // standalone win counter preview
       else if (this.state === 'circle' || this.state === 'pass') this.fireDue = true;
     });
@@ -46,12 +59,21 @@ export class VictoryFlight {
   }
 
   /** Also used by the dev preview. Static turbo banners have no onStage flag. */
-  queue(): void { this.pending = true; }
+  queue(max = false): void {
+    if (this.jackpot.active || this.closing) return;
+    if (max) this.chargeDue = true;
+    if (this.state === 'home' || this.state === 'return') this.pending = true;
+  }
 
-  get active(): boolean { return this.pending || this.state !== 'home' || this.inferno.mesh.visible; }
+  get active(): boolean { return this.pending || this.jackpot.active || this.state !== 'home' || this.inferno.mesh.visible; }
 
   cancel(): void {
-    this.pending = this.fireDue = false;
+    this.untieredMax = this.pending = this.fireDue = this.chargeDue = this.closing = false;
+    if (this.jackpot.active) {
+      this.fire.clear();
+      this.director.reactions.stop();
+      this.jackpot.clear();
+    }
     this.inferno.stop();
     if (this.state === 'home' || !this.director.holds(this.ticket)) return;
     this.director.stopShow();
@@ -60,6 +82,8 @@ export class VictoryFlight {
 
   /** Compiles the dragon for the lights of the top layer, so that the first show does not hitch. */
   warmUp(): void {
+    this.jackpot.warmUp(this.stage);
+    this.stage.renderer.compile(this.stage.dim, this.stage.camera);
     this.layer(this.stage.over);
     this.stage.renderer.compile(this.stage.over, this.stage.camera);
     this.layer(this.stage.main);
@@ -70,8 +94,20 @@ export class VictoryFlight {
     const ms = (dt * 1000) / 60;
     this.time.update(dt);
     if (this.state !== 'home' && !this.director.holds(this.ticket)) this.land(); // the nest took the dragon over
-    if ((this.pending || on) && (this.state === 'home' || this.state === 'return')) this.takeOff();
-    if (this.state === 'pass') this.pass(ms);
+    if (this.closing && !on && !this.jackpot.active) this.closing = false;
+    if (!this.closing && (this.pending || on) && (this.state === 'home' || this.state === 'return')) this.takeOff();
+    if (this.chargeDue && (this.state === 'pass' || this.state === 'circle')) {
+      this.chargeDue = this.fireDue = false;
+      this.closing = true;
+      this.inferno.stop();
+      this.state = 'charge';
+      this.jackpot.start();
+    }
+    this.jackpot.update(ms);
+    if (this.state === 'charge' && !this.jackpot.flying) {
+      this.fire.clear();
+      this.home();
+    } else if (this.state === 'pass') this.pass(ms);
     else if (this.state === 'circle') this.circle(ms, on);
     this.inferno.update(ms, this.fire);
   }
@@ -79,7 +115,7 @@ export class VictoryFlight {
   private takeOff(): void {
     if (this.director.busy) return;
     this.state = 'takeoff';
-    const torch = this.pending;
+    const torch = this.pending && !this.chargeDue;
     this.pending = false;
     if (torch) this.director.reactions.roar();
     const climb = this.director.fly('takeoff', V.takeoffMs, this.time);
@@ -87,10 +123,12 @@ export class VictoryFlight {
     void climb.then(() => {
       if (this.state !== 'takeoff' || !this.director.holds(ticket)) return;
       this.layer(this.stage.over);
+      if (this.untieredMax) this.chargeDue = true;
+      this.untieredMax = false;
       this.turn = torch ? I.joinTurn : V.from;
       this.high = torch ? 0 : 1;
-      this.state = torch ? 'pass' : 'circle';
-      if (torch) {
+      this.state = torch && !this.chargeDue ? 'pass' : 'circle';
+      if (this.state === 'pass') {
         this.passAge = 0;
         this.inferno.start();
         this.director.blow(() => this.ahead, I.sweepMs, I.width, I.life);
@@ -140,7 +178,8 @@ export class VictoryFlight {
 
   private land(): void {
     this.state = 'home';
-    this.fireDue = this.pending = false;
+    this.jackpot.clear();
+    this.chargeDue = this.closing = this.fireDue = this.pending = false;
     this.inferno.stop();
     this.layer(this.stage.main);
   }
