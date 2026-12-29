@@ -1,4 +1,6 @@
-import { config } from './config';
+import { Vector3 } from 'three';
+import { debugging } from '@/engine/headless';
+import { config, scene3d } from './config';
 import { dragonModel } from './assets';
 import { Dragon } from './creature/Dragon';
 import { DragonDirector } from './creature/DragonDirector';
@@ -8,7 +10,10 @@ import type { Stage } from './gl/Stage';
 import { buildEnvironment } from './gl/materials';
 import { World } from './world/World';
 
-export const crop = { x: 110, y: 0, width: 320, height: 180, maxResolution: 6 };
+const breathe = debugging('fire');
+export const crop = breathe
+  ? { x: 112, y: 0, width: 428, height: 198, maxResolution: 4 }
+  : { x: 110, y: 0, width: 320, height: 180, maxResolution: 6 };
 
 /** Dev-only close-up of the actual perch, with the same gestures and lighting. */
 export function showPortrait(stage: Stage): void {
@@ -19,18 +24,31 @@ export function showPortrait(stage: Stage): void {
   const world = new World(stage);
   for (const camera of [stage.camera, stage.worldCamera]) camera.setViewOffset(width, height, x, y, w, h);
   const fire = new FireBreath();
-  const director = new DragonDirector(new Dragon(dragonModel(), fire), fire);
+  const dragon = new Dragon(dragonModel(), fire);
+  const director = breathe ? null : new DragonDirector(dragon, fire);
+  const { aim, firstMs, pauseMs } = scene3d.fire.preview;
+  let next = firstMs;
+  const target = new Vector3(aim[0], -aim[1], aim[2]);
   main.environment = buildEnvironment(renderer);
   const trackLight = lightPerch(main, renderer);
-  main.add(fire.light, director.body, director.mist, fire.mesh, world.embers);
+  main.add(fire.light, dragon.group, dragon.mist.mesh, fire.mesh, world.embers);
   canvas.addEventListener('pointerdown', e => {
+    if (!director) { next = 0; return; }
     const rect = canvas.getBoundingClientRect();
     director.notice(x + w * (e.clientX - rect.left) / rect.width, y + h * (e.clientY - rect.top) / rect.height);
   });
   stage.start(dt => {
     fire.update(dt);
-    director.update(dt);
-    trackLight(director.body);
+    if (director) director.update(dt);
+    else {
+      next -= dt * 1000 / 60;
+      if (next <= 0 && !dragon.breathing) {
+        dragon.breathe(() => target, scene3d.idle.fireMs);
+        next = scene3d.dragon.jawMs + scene3d.idle.fireMs + pauseMs;
+      }
+      dragon.update(dt);
+    }
+    trackLight(dragon.group);
     world.update(dt, fire.glow);
   });
 }

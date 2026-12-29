@@ -1,134 +1,122 @@
-import {
-  AddEquation, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor,
-  OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, ShaderMaterial, Vector3,
-} from 'three';
+import { Object3D, PointLight, Vector3 } from 'three';
 import { scene3d } from '../config';
-import { NOISE } from '../gl/noise';
+import { FireParticles } from './FireParticles';
+import { FlameJet } from './FlameJet';
 
-/** How a jet looks: density, thickness and flight time. */
 export interface JetShape { rate: number; size: number; life: number; spread: number }
 
-/**
- * Fire particles, simulated on the GPU: the CPU only writes a particle once,
- * when it is born (ring buffer of instanced quads). Premultiplied blending:
- * young particles add light, old ones turn into dark smoke, in one draw call.
- */
+const F = scene3d.fire;
+const random = () => Math.random() - .5;
+
 export class FireBreath {
-  readonly mesh: Mesh;
-  /** Travels with the jet and lights the frame, the symbols and the dragon. */
-  readonly light = new PointLight(0xff7a20, 0, 900, 1.1);
-  /** 0..1, for the flicker of everything around. */
+  readonly mesh = new Object3D();
+  readonly light = new PointLight(0xff8627, 0, 900, 1.1);
+  readonly mouthLight = new PointLight(0xff761c, 0, 156, 1.35);
   glow = 0;
-  private readonly count = scene3d.fire.particles;
-  private readonly attrs: InstancedBufferAttribute[];
-  private next = 0;
-  private carry = 0;
+  private plume = new FlameJet();
+  private gas = new FireParticles(F.particles, false);
+  private sparks = new FireParticles(Math.ceil(F.particles / 2), true);
   private time = 0;
   private power = 0;
-  private uniforms = { uTime: { value: 0 } };
+  private last = -Infinity;
+  private carry = [0, 0, 0];
   private lightAt = new Vector3();
+  private from = new Vector3();
+  private dir = new Vector3();
+  private travel = new Vector3();
 
   constructor() {
-    const quad = new PlaneGeometry(1, 1);
-    const g = new InstancedBufferGeometry();
-    g.index = quad.index;
-    g.setAttribute('position', quad.attributes.position);
-    this.attrs = [3, 3, 4].map(n => new InstancedBufferAttribute(new Float32Array(this.count * n), n).setUsage(DynamicDrawUsage) as InstancedBufferAttribute);
-    ['aOrigin', 'aTravel', 'aLife'].forEach((name, i) => g.setAttribute(name, this.attrs[i]));
-    for (let i = 0; i < this.count; i++) this.attrs[2].setXYZW(i, -99, 1, 1, 0); // long dead
-    g.instanceCount = this.count;
-    this.mesh = new Mesh(g, new ShaderMaterial({
-      uniforms: this.uniforms, transparent: true, depthWrite: false,
-      blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-      vertexShader: /* glsl */ `
-        attribute vec3 aOrigin, aTravel; attribute vec4 aLife; // birth, life, size, seed
-        uniform float uTime; varying vec2 vUv; varying float vT, vSeed;
-        void main() {
-          float t = (uTime - aLife.x) / aLife.y;
-          vT = t; vSeed = aLife.w;
-          if (t < 0.0 || t >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-          float go = 1.0 - pow(1.0 - t, 1.9);
-          vec3 p = aOrigin + aTravel * go;
-          float curl = aLife.w * 6.28 + t * 5.0;
-          p += vec3(cos(curl), sin(curl * 1.3), sin(curl)) * aLife.z * 0.16 * go;
-          p.y += aLife.z * 0.55 * t * t;
-          float s = aLife.z * (0.16 + 1.05 * pow(t, 0.75));
-          float a = aLife.w * 40.0 + t * (aLife.w - 0.5) * 3.0;
-          vUv = position.xy * 2.0;
-          vec4 mv = viewMatrix * vec4(p, 1.0);
-          mv.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * s;
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime; varying vec2 vUv; varying float vT, vSeed;
-        ${NOISE}
-        void main() {
-          float r = length(vUv);
-          if (r > 1.0) discard;
-          float n = fbm(vUv * (1.3 + vT) + vec2(vSeed * 37.0, vSeed * 11.0 - vT * 1.6));
-          float body = smoothstep(0.05, 0.62, 1.0 - r - (1.0 - n) * (0.35 + 0.45 * vT));
-          float cool = 1.0 - vT;
-          float heat = clamp(body * (0.35 + 0.95 * cool) * (0.55 + 0.8 * n), 0.0, 1.0);
-          vec3 fire = fireRamp(heat) * body * pow(cool, 1.15) * 0.8;
-          float smoke = body * smoothstep(0.45, 0.8, vT) * smoothstep(1.0, 0.78, vT) * 0.24;
-          gl_FragColor = vec4(fire + vec3(0.05, 0.03, 0.04) * smoke, smoke + body * cool * 0.3);
-        }`,
-    }));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 60;
+    this.mesh.add(this.gas.mesh, this.plume.mesh, this.sparks.mesh, this.mouthLight);
+    this.order = 60;
   }
 
-  /** One frame of a jet from the mouth to `target`. */
+  set order(n: number) {
+    this.gas.mesh.renderOrder = n;
+    this.plume.mesh.renderOrder = n + .1;
+    this.sparks.mesh.renderOrder = n + .2;
+  }
+
+  /** The light is inside the real jaw. Only the visible jet needs the depth lift. */
+  warmMouth(at: Vector3, heat: number): void {
+    this.mouthLight.position.copy(at);
+    this.mouthLight.intensity = F.jet.mouthLight * heat * (.89 + .11 * Math.sin(this.time * 44));
+  }
+
   jet(from: Vector3, target: Vector3, power: number, dt: number, s: JetShape): void {
-    const dir = target.clone().sub(from);
-    const dist = dir.length();
-    this.carry += s.rate * power * (dt / 60);
-    for (; this.carry >= 1; this.carry--) {
-      const wide = dist * s.spread;
-      const travel = dir.clone().multiplyScalar(0.8 + Math.random() * 0.35);
-      travel.x += (Math.random() - 0.5) * wide;
-      travel.y += (Math.random() - 0.5) * wide;
-      travel.z += (Math.random() - 0.5) * wide * 0.5;
-      this.spawn(from, travel, s.life * (0.7 + Math.random() * 0.6), s.size * (0.65 + Math.random() * 0.7), Math.random() * (dt / 60));
+    const seconds = dt / 60;
+    const dir = this.dir.subVectors(target, from);
+    const wide = Math.min(dir.length() * s.spread, s.size * 1.25);
+    this.plume.emit(this.time, seconds, from, target, s, power);
+    const rates = [s.rate, F.smoke.rate, F.sparks.rate];
+    // Distribute births across each frame, even when frames are far apart.
+    for (let kind = 0; kind < rates.length; kind++) {
+      const rate = rates[kind] * power;
+      this.carry[kind] += seconds * rate;
+      while (this.carry[kind] >= 1) {
+        const age = --this.carry[kind] / rate;
+        const t = this.travel;
+        if (kind === 0) {
+          t.copy(dir).multiplyScalar(.98 + random() * .37);
+          t.x += random() * wide * 1.45;
+          t.y += random() * wide * 1.32;
+          t.z += random() * wide * .78;
+          this.gas.spawn(from, t, s.life * (.91 + random() * .46), s.size * (.65 + random() * .66), age, .26);
+        } else if (kind === 1) {
+          t.copy(dir).multiplyScalar(.85 + random() * .62);
+          t.x += random() * wide * 1.4;
+          t.y += random() * wide + s.size * .26;
+          this.gas.spawn(from, t, F.smoke.life * (1 + random() * .48), s.size * F.smoke.size, age, power, true);
+        } else {
+          t.copy(dir).multiplyScalar(.95 + random() * 1.03);
+          t.x += random() * s.size * 1.68;
+          t.y += (random() * 2.88 + .35) * s.size;
+          t.z += random() * s.size;
+          this.sparks.spawn(from, t, F.sparks.life * (.82 + random() * .75), 1.75 + random() * 1.8, age, power);
+        }
+      }
     }
+    this.from.copy(from);
+    this.last = this.time;
     this.power = Math.max(this.power, power);
-    this.lightAt.copy(from).addScaledVector(dir, 0.55);
+    this.lightAt.copy(from).addScaledVector(dir, .54);
     this.lightAt.z += 90;
   }
 
-  /** Ball of fire at a point (a cell catches fire). */
+  /** Hot debris and a short flash where a cell or shell catches fire. */
   burst(at: Vector3, count: number, size: number, reach: number): void {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = Math.random() ** 0.5 * reach;
-      this.spawn(at, new Vector3(Math.cos(a) * r, Math.sin(a) * r, Math.random() * reach * 0.6), 0.45 + Math.random() * 0.5, size * (0.6 + Math.random() * 0.8), 0);
+      const r = Math.sqrt(Math.random()) * reach;
+      const v = this.travel.set(Math.cos(a) * r, Math.sin(a) * r, Math.random() * reach * .6);
+      this.gas.spawn(at, v, .45 + Math.random() * .5, size * (1 + random() * .8), 0, .86);
+      this.sparks.spawn(at, v.multiplyScalar(1.48), F.sparks.life * (.73 + random() * .55), 2.5 + random() * 2, 0, 1);
+      if (i % 5 === 0) this.gas.spawn(at, v.multiplyScalar(.48), F.smoke.life * .72, size, 0, .5, true);
     }
-    this.power = Math.max(this.power, 0.7);
+    this.power = Math.max(this.power, .7);
     this.lightAt.copy(at);
     this.lightAt.z += 90;
   }
 
-  private spawn(o: Vector3, v: Vector3, life: number, size: number, age: number): void {
-    const [origin, travel, data] = this.attrs;
-    const i = this.next;
-    this.next = (i + 1) % this.count;
-    origin.setXYZ(i, o.x, o.y, o.z);
-    travel.setXYZ(i, v.x, v.y, v.z);
-    data.setXYZW(i, this.time - age, life, size, Math.random());
-    for (const a of this.attrs) {
-      a.addUpdateRange(i * a.itemSize, a.itemSize);
-      a.needsUpdate = true;
-    }
-  }
-
-  /** Call once per frame before anything emits. */
+  /** Called once before any emitters. Let the detached front and embers
+   * finish their own flight, including if an idle display is interrupted. */
   update(dt: number): void {
     this.time += dt / 60;
-    this.uniforms.uTime.value = this.time;
-    const flicker = 0.82 + 0.18 * Math.sin(this.time * 31) * Math.sin(this.time * 17.3);
-    this.glow += (this.power - this.glow) * Math.min(1, dt * (this.power > this.glow ? 0.3 : 0.07));
-    this.power *= 0.8 ** dt;
-    this.light.position.lerp(this.lightAt, Math.min(1, dt * 0.3));
-    this.light.intensity = this.glow * flicker * scene3d.fire.light;
+    this.gas.update(this.time);
+    this.sparks.update(this.time);
+    this.plume.update(this.time);
+    if (this.time - this.last > dt / 60 + .0001 && Number.isFinite(this.last)) {
+      for (let i = 0; i < 10; i++) {
+        const v = this.travel.copy(this.dir).multiplyScalar(.06 + Math.random() * .32);
+        v.y += Math.random() * 34;
+        v.x += random() * 40;
+        this.gas.spawn(this.from, v, F.smoke.life * (.86 + random() * .52), 74 + random() * 32, 0, .67, true);
+      }
+      this.last = -Infinity;
+    }
+    const flicker = .82 + .18 * Math.sin(this.time * 31) * Math.sin(this.time * 17.3);
+    this.glow += (this.power - this.glow) * Math.min(1, dt * (this.power > this.glow ? .3 : .07));
+    this.power *= .8 ** dt;
+    this.light.position.lerp(this.lightAt, Math.min(1, dt * .3));
+    this.light.intensity = this.glow * flicker * F.light;
   }
 }

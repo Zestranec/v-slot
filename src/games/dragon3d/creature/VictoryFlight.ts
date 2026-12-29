@@ -99,6 +99,6 @@ export class VictoryFlight {
 
   private layer(scene: Scene): void {
     scene.add(this.director.body, this.fire.mesh);
-    this.fire.mesh.renderOrder = scene === this.stage.main ? FIRE_ORDER.main : FIRE_ORDER.show;
+    this.fire.order = scene === this.stage.main ? FIRE_ORDER.main : FIRE_ORDER.show;
   }
 }

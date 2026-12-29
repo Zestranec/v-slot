@@ -44,6 +44,7 @@ export class Dragon {
   private aim = scene3d.dragon.gaze;
   private aimGoal = scene3d.dragon.gaze;
   private mouthOpen = 0;
+  private jawHeat = 0;
   private breath: Breath | null = null;
   private mouthAt = new Vector3();
   private snout = new Vector3();
@@ -206,7 +207,11 @@ export class Dragon {
     this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 0.22);
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);
-    this.face.update(this.attention.eyes, life, Math.min(1, this.aim / d.gaze), this.fire.glow);
+    const warm = b ? Math.max(0, Math.min(1, 1 + (b.age - d.jawMs) / scene3d.fire.jet.preheatMs)) : 0;
+    this.jawHeat = Math.max(warm * warm, this.jawHeat * .85 ** dt);
+    const heat = Math.max(this.jawHeat, this.fire.glow);
+    this.fire.warmMouth(this.head.localToWorld(this.snout.set(0, 10.1, -1.92)), this.jawHeat);
+    this.face.update(this.attention.eyes, life, Math.min(1, this.aim / d.gaze), heat);
     this.mist.update(ms, this.face, this.lift.value, perched && !b ? life.exhale : 0);
 
     if (b?.onHit && b.age > d.jawMs + b.shape.life * 1000 * scene3d.fire.reach) {
@@ -214,7 +219,7 @@ export class Dragon {
       b.onHit = undefined;
     }
     if (b && blowing) this.fire.jet(this.mouth(), this.attention.head, b.power, dt, b.shape);
-    this.skin.emissiveIntensity = d.glow * (0.74 + 0.32 * life.inhale) + this.fire.glow * 0.8;
+    this.skin.emissiveIntensity = d.glow * (0.74 + 0.32 * life.inhale) + heat * 1.12;
   }
 
   /** Where the open mouth is seen (with the lift): the fire starts there. */

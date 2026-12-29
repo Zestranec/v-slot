@@ -125,6 +125,26 @@ describe('Dragon 3D production skeleton', () => {
     expect(mesh.castShadow && mesh.receiveShadow).toBe(true);
   });
 
+  it('lights the moving jaw before ignition, then cools after an interrupted breath', async () => {
+    const { dragon, fire } = await loadDragon();
+    const jet = vi.spyOn(fire, 'jet');
+    const tick = () => { fire.update(1); dragon.update(1); };
+    const cell = cellCenter(3, 3, 24);
+    const opening = Math.floor(scene3d.dragon.jawMs * .06);
+    dragon.breathe(() => cell, 1500);
+    for (let i = 0; i < opening; i++) tick();
+    expect(jet).not.toHaveBeenCalled();
+    expect(fire.mouthLight.intensity).toBeGreaterThan(0);
+    const initial = fire.mouthLight.position.clone();
+    for (let i = 0; i < 10; i++) tick();
+    expect(jet).toHaveBeenCalledTimes(10);
+    expect(fire.mouthLight.position.distanceTo(initial)).toBeGreaterThan(.01);
+    dragon.interruptIdle();
+    for (let i = 0; i < 100; i++) tick();
+    expect(jet).toHaveBeenCalledTimes(10);
+    expect(fire.mouthLight.intensity).toBeLessThan(.001);
+  });
+
   it('holds the frame through repeated breaths, interrupts idle fire, and leaves scripted fire alone', async () => {
     const { dragon, model, fire } = await loadDragon();
     const director = new DragonDirector(dragon, fire);

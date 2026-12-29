@@ -13,7 +13,7 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 | `config.json` → `skin.ui` | HUD anchors in px of the original mockup (971 wide), read through `uiAnchor()` |
 | `gl/` | `Stage` (renderer, four layers, adaptive resolution), `Label` / `Plate` (canvas-texture text and panels), `materials` (golds + environment map), `shapes` (icons), `noise` (GLSL), `Taps` (pointer → zones) |
 | `world/` | Background: `scenery` = the painted castle / mountains / lava of the original mockup as a 3D relief (depth map → real distances, so camera drift gives parallax) with a shader for running lava, clouds, glints, fire light and night; `embers`; `World` = camera drift, night mode |
-| `creature/` | `Dragon` (clips + procedural neck aim, jaw, mouth), `aim` (pure, tested), `PawGrip` (front paws on the frame), `FireBreath` (GPU particles + point light), `DragonDirector` (what the dragon does on which game event) |
+| `creature/` | `Dragon` (clips + procedural neck aim, jaw, mouth), `aim` (pure, tested), `PawGrip` (front paws on the frame), `FireBreath` (turbulent jet, refraction, smoke, sparks and two lights), `DragonDirector` (what the dragon does on which game event) |
 | `reels/` | `Tile` (3D stone slab `_cell.jpg` + the cut-out symbol in front of it, matte so that the painted shine keeps its colours; winners stay in place with a gold ring and pulsing light; landing = small swell + glint), `Reel3D` (strip motion), `Reels3D` (`ReelsPort`, sticky wilds), `TeaseFX` / `FlameBorder`, `ReelFrame` |
 | `ui/` | `Controls` + `Button3D`, `WinBox3D` + `Coins`, `BuyDialog`, `FieldText` (big words in the empty reel field), `Overlays` (line info, turbo words), `NestMeter` (plate on the frame, in the main layer: the dragon's head hangs over its empty middle; `scene3d.nestMeter`), `order` (draw order) |
 | `NestPlayer.ts` | Plays the Dragon's Nest round |
@@ -73,6 +73,14 @@ Tune these behaviours in `config.json` under `scene3d.dragon.life`. The timing o
 | `featureStart` / `featureEnd` | roars, then `NestShow` flies it / goes back to its idle life |
 | dragon's breath | sweeps its fire over the reels, letters turn into wilds |
 | new WILD in the nest | sets the cell on fire |
+
+### Fire breath
+
+- In Vite, open `?game=dragon3d&debug=fire` for repeated close-ups. Tap during the pause to start the next breath. Use `?game=dragon3d&force=breath&seed=4` and spin to check a sweep across the reels.
+- Tune `scene3d.fire` in `config.json`. The jaw light warms up over `jet.preheatMs` at the unshifted mouth. The jet starts at the depth-shifted muzzle. `FlameJet` records each frame's origin and aim so the front continues along its original path as the neck turns. Travel time is `life × reach` in seconds, shared with the hit callback. `jet.afterglow` controls how far the flame extends beyond the target as a fraction of that time.
+- Draw the instanced smoke and loose flame first. `HeatRefraction` copies the region under the jet from the drawing buffer. The flame shader bends that image by up to roughly `jet.refractionPx` game pixels and integrates six layers of hot gas. The air continues to ripple for `jet.hazeSeconds` after the tail passes. Sparks draw last and the HUD has its own pass.
+- A shared 64³ single-channel noise texture costs 256 KiB. Smoke and detached fire share `particles` slots. Sparks have half that capacity. Rates are per second, `smoke.lift` is the rise over a lifetime and `sparks.length` is the exposure time in seconds. All three draws stop when their effects expire.
+- `tests/games/dragon3d-fire.test.ts` covers turns at 10–60 fps, impact timing, cooldown, particle emission and refraction after a resize.
 
 ## Performance
 Instanced coins / fire, GPU-only particle motion, an invisible depth card stops the background shaders behind the reels, resolution ≤ 2× and lowered in steps when frames take longer than `scene3d.slowFrameMs` (`?force=quality` in dev keeps it). Sustained slow frames use the budget faster. A single stall is capped at `maxFrameCost`. Below `dragon.light.shadow.compactBelow` drawing-buffer pixels, both dimensions of the perch shadow map are halved.

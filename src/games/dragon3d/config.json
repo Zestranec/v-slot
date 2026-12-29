@@ -32,7 +32,7 @@
     "multiplier": { "size": 0.44, "y": 0.77, "outline": 0.22, "word": [0.6, 0.68] },
     "dragon": {
       "x": 200, "y": 222, "z": -20, "scale": 10.5, "yaw": 0.45, "pitch": -0.7,
-      "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.52, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 25, "headLift": 340,
+      "gaze": 0.65, "mouth": [0, 5.85, -1.83], "jawAngle": 0.52, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 25, "headLift": 340,
       "rim": { "color": "#87acff", "power": 0.38, "sharp": 3.7, "from": [0.56, 0.79, -0.26] },
       "light": {
         "focus": [256, -155, 0], "sky": "#a7bdff", "ground": "#ff8e69", "fill": 0.52,
@@ -55,7 +55,13 @@
       },
       "grip": {"paws": [[213, 189, 45], [309, 189, 45]], "hand": [0.1, 0.6, 0.8], "curl": [0.1, 0.35], "elbow": [1, 0.25, -0.3], "ease": 0.12, "stretch": 1.4}
     },
-    "fire": { "particles": 520, "rate": 260, "size": 110, "life": 0.75, "spread": 0.2, "reach": 0.6, "light": 420 },
+    "fire": {
+      "particles": 480, "rate": 165, "size": 110, "life": 0.75, "spread": 0.2, "reach": 0.6, "light": 650,
+      "jet": { "sections": 44, "afterglow": 0.26, "hazeSeconds": 0.42, "refractionPx": 6.2, "preheatMs": 190, "mouthLight": 325 },
+      "smoke": { "rate": 25, "life": 1.45, "lift": 94, "opacity": 0.42, "size": 1.35 },
+      "sparks": { "rate": 115, "life": 1.03, "gravity": 300, "length": 0.014 },
+      "preview": { "firstMs": 850, "pauseMs": 2600, "aim": [470, 160, 274] }
+    },
     "idle": {
       "firstMs": 6000, "lookX": [55, 550], "lookY": [200, 520], "lookZ": [185, 460], "fireEveryMs": [12000, 18500], "gazeEveryMs": [2100, 4100], "fireMs": 1900, "roarChance": 0.3,
       "target": { "x": 560, "y": 120, "z": 330 }
