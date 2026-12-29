@@ -1,10 +1,11 @@
-import { type AnimationClip, CanvasTexture, type Mesh, type MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
+import { type AnimationClip, CanvasTexture, type Mesh, type MeshStandardMaterial, type Object3D, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { assetUrl, cellSymbol, cellValue, trackProgress } from '@/engine/headless';
 import { config, scene3d } from './config';
 
-export interface DragonModel { scene: Object3D; animations: AnimationClip[] }
+export interface ScaleMaps { scutes: Texture; keels: Texture }
+export interface DragonModel { scene: Object3D; animations: AnimationClip[]; scales?: ScaleMaps }
 
 const symbols = new Map<string, Texture>();
 /** Painted parts of the original skin (tools/art). */
@@ -24,7 +25,7 @@ let model: DragonModel | null = null;
 export async function loadAssets(anisotropy: number, onProgress: (value: number) => void): Promise<void> {
   const { dragon, scene, sprites } = scene3d.loadWeights;
   const track = trackProgress({ dragon, scene, sprites }, onProgress);
-  const spriteCount = config.symbolIds.length + UI.length;
+  const spriteCount = config.symbolIds.length + UI.length + 3; // cell backing and two keratin maps
   let spritesDone = 0;
   const textures = new TextureLoader();
   const load = async (file: string) => {
@@ -40,9 +41,17 @@ export async function loadAssets(anisotropy: number, onProgress: (value: number)
     art.set(name, tex);
     if (name === 'scene') track('scene');
   };
-  const [gltf] = await Promise.all([
+  const detail = async (name: string) => {
+    const tex = await textures.loadAsync(assetUrl(config.id, `art/${name}.webp`));
+    tex.wrapS = tex.wrapT = RepeatWrapping;
+    tex.anisotropy = anisotropy;
+    track('sprites', ++spritesDone / spriteCount);
+    return tex;
+  };
+  const [gltf, scutes, keels] = await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl(config.id, 'dragon.glb'), e => { if (e.lengthComputable) track('dragon', e.loaded / e.total); })
       .then((g) => { track('dragon'); return g; }),
+    detail('scutes'), detail('keels'),
     ...config.symbolIds.map(async (id) => { symbols.set(id, await load(`symbols/${id}.webp`)); }),
     ...UI.map(async (name) => { ui.set(name, await load(`ui/${name}.webp`)); }),
     load('symbols/_cell.jpg').then((t) => { cell = t; }),
@@ -54,7 +63,7 @@ export async function loadAssets(anisotropy: number, onProgress: (value: number)
     const skin = (o as Mesh).material as MeshStandardMaterial;
     for (const map of [skin.map, skin.normalMap, skin.roughnessMap]) if (map) map.anisotropy = anisotropy;
   });
-  model = gltf;
+  model = { scene: gltf.scene, animations: gltf.animations, scales: { scutes, keels } };
 }
 
 /** Art of a cell; a cell with a value ("wild:3") gets its multiplier in place of the painted word (kept for the next time). */

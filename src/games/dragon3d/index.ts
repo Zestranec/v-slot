@@ -8,7 +8,7 @@ import { DragonGame } from './DragonGame';
 const dragon: StandaloneGame = {
   config,
   async launch(onProgress) {
-    const preview = import.meta.env.DEV && (debugging('dragon') || debugging('fire')) ? await import('./portrait') : null;
+    const preview = import.meta.env.DEV && ['dragon', 'fire', 'scales'].some(debugging) ? await import('./portrait') : null;
     const stage = new Stage(preview?.crop);
     await loadAssets(Math.min(4, stage.renderer.capabilities.getMaxAnisotropy()), onProgress);
     if (preview) preview.showPortrait(stage);

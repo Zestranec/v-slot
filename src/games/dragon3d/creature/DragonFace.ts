@@ -94,6 +94,15 @@ const eyes = /* glsl */ `
     iris += vec3(.16, .28, .52) * sky * (.14 + .65 * frost);
     iris += vec3(1., .94, .8) * (3.8 * pow(key, 240.) + .14 * pow(key, 32.));
     iris += vec3(1., .23, .025) * (.08 + .58 * uFlame) * smoothstep(.22, .82, -ray.y);
+    #if defined(USE_ENVMAP) && defined(USE_CLEARCOAT)
+      // The room used by the keratin coat also reflects on the smooth
+      // cornea. Preserve the slit and shade the iris below the upper lid.
+      float pupil = 1. - smoothstep(-aa, aa, slit);
+      iris *= mix(.70, 1., pupil) * (.48 + .52 * smoothstep(.0, .25, gap - seam));
+      iris += getIBLRadiance(eyeV, eyeN, .085) * (.066 + .16 * frost);
+      float glint = max(0., dot(ray, normalize(vec3(.64,.65,-.42))));
+      iris += vec3(.41,.69,1.) * 2.2 * pow(glint, 95.);
+    #endif
     float wet = 1. - smoothstep(.0, .048 + aa, abs(seam + gap - .022));
     iris += vec3(.55, .28, .12) * wet * arc * max(0., eyeN.z);
 

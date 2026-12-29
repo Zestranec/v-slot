@@ -1,8 +1,10 @@
 import {
-  AnimationMixer, DoubleSide, Group, LoopOnce, type AnimationAction, type AnimationClip, type Bone, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
+  AnimationMixer, DoubleSide, Group, LoopOnce, type AnimationAction, type Bone, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
   Vector3,
 } from 'three';
 import { config, scene3d } from '../config';
+import type { DragonModel } from '../assets';
+import { keratin } from './dragonSkin';
 import { DragonFace } from './DragonFace';
 import { DragonLife, Attention } from './DragonLife';
 import { Perch } from './Perch';
@@ -55,7 +57,7 @@ export class Dragon {
   private lift: { value: number };
   private grip: PawGrip;
 
-  constructor(gltf: { scene: Object3D; animations: AnimationClip[] }, private fire: FireBreath) {
+  constructor(gltf: DragonModel, private fire: FireBreath) {
     const d = scene3d.dragon;
     const bone = (prefix: string): Bone => {
       let found: Object3D | undefined;
@@ -81,6 +83,7 @@ export class Dragon {
     this.face = new DragonFace(body!, this.head);
     this.rig = new Perch(bone, this.head, this.jaw, this.chain.slice(0, 2).map(b => b.bone));
     this.skin.envMapIntensity = 0.36;
+    if (gltf.scales) this.skin = body!.material = keratin(this.skin, gltf.scales);
     this.group.add(gltf.scene);
     this.grip = new PawGrip(gltf.scene);
     this.group.scale.setScalar(d.scale);

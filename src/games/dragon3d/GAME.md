@@ -39,7 +39,7 @@ Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer 
 
 ### Head, materials and lighting
 
-The sculpt keeps the silhouette of the 2D dragon in `src/games/dragon/art/source.png`. To rebuild it, use the Python environment and command at the top of `tools/head/build.py`, followed by `npm run dragon3d:model`. The shipped GLB contains the maps, so clients need no Blender installation or extra requests.
+The sculpt keeps the silhouette of the 2D dragon in `src/games/dragon/art/source.png`. To rebuild it, use the Python environment and command at the top of `tools/head/build.py`, followed by `npm run dragon3d:model`. The GLB contains the baked maps. Two small local WebPs add surface detail on the adult dragon.
 
 - `tools/head/shape.py` combines the skull, jaw, brow, folds, curved teeth and tongue with the distance fields in `clay.py`. Local x points outward, u towards the nose and v up.
 - `tools/head/paint.py` grows smaller scales by the eyes and larger shields towards the neck. Displacement and wear vary across each scale. Keratin, enamel and wet tissue have different roughness. `build.py` bakes the dense sculpt onto the game mesh, including occlusion in creases, and writes `art/dragon-head.*`.
@@ -52,6 +52,16 @@ The sculpt keeps the silhouette of the 2D dragon in `src/games/dragon/art/source
 **Skin.** `tools/relief.py` runs in Blender (Python module `bpy`, setup in its header) and bakes `art/dragon-relief.webp`: big and small scales as cells in the space around the body (no seams, no stretching) and the shadow of the folds. `tools/model/skin.mjs` turns them into colour, normal and roughness maps (atlas 2048×3072: the head lies in the rows below 2048). Bake again only when the shape or the atlas of the model changes. `creature/moonRim.ts` adds the cold outline from the moon (`dragon.rim` in the config).
 
 **It hangs on the frame** by its front paws, like the painted dragon of the 2D game: `dragon.pitch` rears the body up behind the reels and `creature/PawGrip.ts` (two-bone IK after the clip; the arm may stretch up to `grip.stretch`; bones are put back to the clip's pose first, as the mixer skips unchanged tracks) keeps both paws at `dragon.grip.paws` (game px + px towards the player) whatever the body does, claws over the top edge. It lets go for every flight and grabs the frame again on landing (`grip.ease`). The paws stay between the two texts of the plate on the frame (`nestMeter.spinsW` / `totalW`, `heatBar.labelW`): move them together. The wings stay open (`tools/model/wing-pose.mjs`, `HOLD`): one moment of the flight clip, turned at the shoulder only, so the membranes never crumple; the right one lies low and leaves the castle and the moon in sight.
+
+### Keratin and close-up comparison
+
+In Vite open `?game=dragon3d&debug=scales`. Hold the mouse or a finger on the portrait to freeze the pose and see the V3 material. Release to return to the new skin. This uses the same rig, lights and camera for both versions.
+
+- `creature/dragonSkin.ts` adds a dielectric coat to the GLB material in one draw. The broad relief stays in the original tangent frame. The face uses a second projection in the unposed sculpt space supplied by `DragonFace`. The neck follows the body atlas. The coat is smoother than the base and catches the moon and the fire on polished ridges. Hatchlings keep the base shader.
+- Tune `scene3d.dragon.scales` for face and neck repeat rates, relief strength, coat weight, coat roughness (`shine`) and environment intensity. The eye uses the same filtered reflections. The camera, normals, alpha cutout and shadow settings come from the original rig.
+- The two [Obsidian](https://livepbr.com/textures/obsidian-crocodilian-dragon-armor/) and [Crimson](https://livepbr.com/textures/crimson-volcanic-fire-dragon-scales/) materials by LivePBR are CC0. To rebuild the game data, unpack the PNGs from both 1K PBR ZIPs into one directory. With `sharp` installed for offline tools, run `node src/games/dragon3d/tools/pack-scales.cjs /path/to/maps`. The output is `art/scutes.webp` and `art/keels.webp` under `public/games/dragon3d`.
+- Treat these files as linear data. Red and green hold tangent normal X and Y. Blue combines height, cavity shading and pigment. Alpha controls gloss with coat weight and roughness. Leave the data unpremultiplied and set both axes to repeat.
+- `tests/games/dragon3d-skin.test.ts` checks the material files, sampler settings, mask, retained GLB maps and animation uniforms. For the glowing jaw, inspect `?game=dragon3d&debug=fire`.
 
 ### Breathing, gaze and touch
 

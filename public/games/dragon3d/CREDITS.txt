@@ -2,3 +2,14 @@ dragon.glb - "Red Dragon" by absol (absol_cg)
 https://sketchfab.com/3d-models/red-dragon-d53fe00255334386a0fd1f4ac2858cab
 License: Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
 Changes: front legs separated from the wings, head replaced by a new sculpt, neck reshaped, fingers added, wing and leg animations reworked, repainted textures, added scale relief, sculpted eyelids, recurved teeth and tongue, refitted throat plates, baked occlusion, roughness and emission maps, removed unused animations, compressed.
+
+art/scutes.webp and art/keels.webp
+Derived from 1K materials by LivePBR, released under CC0 1.0.
+Obsidian Crocodilian Dragon Armor Scales
+https://livepbr.com/textures/obsidian-crocodilian-dragon-armor/
+Crimson Volcanic Fire Dragon Scales
+https://livepbr.com/textures/crimson-volcanic-fire-dragon-scales/
+https://creativecommons.org/publicdomain/zero/1.0/
+The game uses resized, packed surface normals, pigmentation, height, occlusion,
+coat weight and roughness. The original textures and licence remain available
+in the free 1K PBR ZIP download on each material page.
