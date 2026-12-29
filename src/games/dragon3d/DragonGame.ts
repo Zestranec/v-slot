@@ -149,9 +149,9 @@ export class DragonGame {
     };
     this.field.add(this.frame.group, this.reels.group);
     main.add(
-      new AmbientLight(0x8877aa, 0.7),
-      ...light(0xffe2c0, 2.2, 60, 40, 900), // key: warm, from the player's left shoulder
-      ...light(0x7f9dff, 1.5, 560, -500, -350), // rim: the moon behind the dragon
+      new AmbientLight(0x8877aa, 0.55),
+      ...light(0xffe2c0, 1.9, 60, 40, 900), // key: warm, from the player's left shoulder
+      ...light(0x7f9dff, 2.2, 620, -500, -350), // rim: the moon behind the dragon
       ...light(0xff5a18, 1.5, 270, 1500, 200), // bounce: lava below
       this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.heatBar.group, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
     );

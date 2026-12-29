@@ -1,8 +1,8 @@
 /**
  * art/dragon-model.glb (Sketchfab "Red Dragon" by absol, CC BY 4.0) →
- * public/games/dragon3d/dragon.glb (≈2 MB): `npm run dragon3d:model`.
+ * public/games/dragon3d/dragon.glb (≈2.7 MB): `npm run dragon3d:model`.
  *  - front legs apart from the wings, five fingers, head and neck of the 2D game's dragon (model/);
- *  - spec/gloss material → plain PBR (base colour, normal, emissive);
+ *  - spec/gloss material → plain PBR (base colour, normal, roughness, emissive);
  *  - repaint after the 2D art, emissive map for mouth, throat, eyes and membranes (model/skin.mjs);
  *  - keeps only the clips the game plays; resample + quantize + meshopt, WebP textures.
  * Offline tool, its packages are not project dependencies:
@@ -27,6 +27,8 @@ const SRC = resolve(HERE, '../art/dragon-model.glb');
 const OUT = process.argv[2] ?? resolve(HERE, '../../../../public/games/dragon3d/dragon.glb');
 /** The painted dragon of the 2D game: horns are cut out of it. */
 const ART = resolve(HERE, '../../dragon/art/source.png');
+/** Scales and shadows baked in Blender (relief.py). */
+const RELIEF = resolve(HERE, '../art/dragon-relief.webp');
 const CLIPS = ['idle', 'roar', 'fly'];
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
@@ -47,9 +49,10 @@ doc.createExtension(EXTTextureWebP).setRequired(true);
 for (const m of root.listMaterials()) {
   const sg = m.getExtension('KHR_materials_pbrSpecularGlossiness');
   const normal = m.getNormalTexture();
-  const { color, glow, normal: bump } = await paintSkin(sg.getDiffuseTexture().getImage(), normal.getImage(), ART);
+  const { color, glow, gloss, normal: bump } = await paintSkin(sg.getDiffuseTexture().getImage(), normal.getImage(), ART, RELIEF);
   m.setBaseColorTexture(doc.createTexture('color').setImage(color).setMimeType('image/webp'))
-    .setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(0.5)
+    .setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(1)
+    .setMetallicRoughnessTexture(doc.createTexture('gloss').setImage(gloss).setMimeType('image/webp'))
     .setEmissiveTexture(doc.createTexture('glow').setImage(glow).setMimeType('image/webp')).setEmissiveFactor([1, 1, 1])
     .setAlphaMode('MASK').setAlphaCutoff(0.5).setDoubleSided(true);
   normal.setImage(bump).setMimeType('image/webp');
