@@ -77,8 +77,9 @@ export async function paintSkin(diffusePng, normalPng, artPath) {
       if (wing) {
         c = [c[0] + (255 - c[0]) * spine, c[1] + (lum * 1.05 - c[1]) * spine, c[2] + (30 - c[2]) * spine];
         const hot = smooth(70, 175, c[1] * 0.42) * smooth(60, 130, c[0] - c[2]);
-        c = [c[0] * 0.9, c[1] * 0.42, c[2] * 0.35];
-        fire = [c[0] * hot, c[1] * hot * 0.72, c[2] * hot * 0.3];
+        const vein = 0.45 + 0.6 * smooth(0, 0.85, light); // darker crimson between the lit veins
+        c = [c[0] * 0.82 * vein, c[1] * 0.27 * vein, c[2] * 0.3 * vein];
+        fire = [c[0] * hot * 0.55, c[1] * hot * 0.5, c[2] * hot * 0.2];
       } else if (inMouth(x, y)) {
         const tooth = smooth(130, 190, Math.min(...old)), depth = smooth(0, 90, lum);
         const f = ramp(FIRE, 0.3 + depth * 0.6);

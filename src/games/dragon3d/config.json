@@ -31,7 +31,7 @@
     "multiplier": { "size": 0.44, "y": 0.77, "outline": 0.22, "word": [0.6, 0.68] },
     "dragon": {
       "x": 200, "y": 222, "z": -20, "scale": 10.5, "yaw": 0.45, "pitch": -0.7,
-      "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.75, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 85, "headLift": 340,
+      "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.75, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 25, "headLift": 340,
       "grip": {"paws": [[213, 189, 45], [309, 189, 45]], "hand": [0.1, 0.6, 0.8], "curl": [0.1, 0.35], "elbow": [1, 0.25, -0.3], "ease": 0.12, "stretch": 1.4}
     },
     "fire": { "particles": 520, "rate": 260, "size": 110, "life": 0.75, "spread": 0.2, "reach": 0.6, "light": 420 },
@@ -108,7 +108,7 @@
     "autoplayWinPause": 1600,
     "autoplayPause": 250
   },
-  "rtp": 0.96,
+  "rtp": 0.98,
   "buyFeature": { "cost": 36 },
   "wild": "wild",
   "symbols": [
@@ -171,7 +171,7 @@
     "sticky": "wild",
     "trigger": 3,
     "startWilds": 1,
-    "heat": { "full": 80, "start": 40, "stages": { "0": 1, "32": 2, "64": 3, "80": 4 } },
+    "heat": { "full": 40, "start": 20, "stages": { "0": 1, "20": 2, "40": 3 } },
     "minWin": 15,
     "composition": [
       { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
@@ -180,7 +180,7 @@
       { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 }
     ]
   },
-  "breath": { "chance": 0.018, "minWin": 8, "great": 8, "wilds": { "4": 50, "5": 30, "6": 15, "8": 5 } },
+  "breath": { "chance": 0.0082, "minWin": 8, "great": 8, "wilds": { "4": 50, "5": 30, "6": 15, "8": 5 } },
   "reelStacks": { "chest": 4, "gold": 3 },
   "reelComposition": [
     { "egg": 2, "chest": 1, "gold": 2, "A": 2, "K": 34, "Q": 3, "J": 38 },
@@ -190,7 +190,7 @@
   ],
   "show": {
     "breath": { "chance": 0.04 },
-    "rtp": 2.98,
+    "rtp": 3.29,
     "reelComposition": [
       { "egg": 4, "chest": 1, "gold": 2, "A": 4, "K": 31, "Q": 5, "J": 37 },
       { "egg": 4, "chest": 1, "gold": 2, "A": 31, "K": 5, "Q": 37, "J": 4 },

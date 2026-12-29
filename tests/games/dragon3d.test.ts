@@ -175,6 +175,7 @@ describe('Dragon 3D feature buy', () => {
 describe('Dragon 3D heat of the nest', () => {
   const profile = buildProfile(raw, strips, 'real');
   const { heat, scatter, trigger, startWilds } = profile.respin;
+  const most = heat.stages[heat.full];
   const eggsOn = (grid: string[][]) => grid.flat().filter(s => s === scatter).length;
 
   it('every egg without a trigger counts, a full nest opens on the next spin with the most wilds, then it is cold', () => {
@@ -189,14 +190,14 @@ describe('Dragon 3D heat of the nest', () => {
         expect(eggsOn(r.grid)).toBeGreaterThanOrEqual(trigger);
         expect(r.feature.initialSticky).toHaveLength(wilds);
         expect(math.heat.at(100)).toBe(0);
-        if (sure) { full++; expect(wilds).toBe(4); } else chance++;
+        if (sure) { full++; expect(wilds).toBe(most); } else chance++;
         longest = Math.max(longest, wait);
         wait = 0;
       } else expect(math.heat.at(100)).toBe(Math.min(before + eggsOn(r.grid), heat.full));
     }
     expect(full).toBeGreaterThan(0);
     expect(chance).toBeGreaterThan(0);
-    expect(longest).toBeLessThan(400);
+    expect(longest).toBeLessThan(250);
   });
 
   it('every bet has its own nest, and a bought one neither uses nor changes it', () => {
@@ -206,7 +207,7 @@ describe('Dragon 3D heat of the nest', () => {
     expect(math.heat.at(200)).toBe(heat.start);
     expect(math.spin({ bet: 100, buyFeature: true }).feature!.initialSticky).toHaveLength(startWilds);
     expect(math.heat.isFull(100)).toBe(true);
-    expect(math.spin({ bet: 100 }).feature!.initialSticky).toHaveLength(4);
+    expect(math.spin({ bet: 100 }).feature!.initialSticky).toHaveLength(most!);
   });
 
   it('is saved and restored; broken data is ignored', () => {

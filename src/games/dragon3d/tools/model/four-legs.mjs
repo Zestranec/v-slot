@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { calmTrunk } from './calm.mjs';
 import { holes, islands, patch, smooth, spot } from './mesh.mjs';
 import { bake, clipReader, intoBind, pointChain } from './pose.mjs';
 import { wingPoser } from './wing-pose.mjs';
@@ -26,6 +27,8 @@ export function fourLegs(doc, mesh) {
   const joints = skin.listJoints();
   const names = joints.map(j => j.getName());
   const clips = Object.fromEntries(doc.getRoot().listAnimations().map(c => [c.getName(), c]));
+  const chest = joints.find(j => j.getName().startsWith('spine3'));
+  calmTrunk(doc, clips, chest);
   const read = Object.fromEntries(Object.entries(clips).map(([k, c]) => [k, clipReader(c)]));
 
   const twin = new Map(); // node → its copy for the wing
@@ -38,7 +41,6 @@ export function fourLegs(doc, mesh) {
     for (const child of node.listChildren()) c.addChild(copy(child));
     return c;
   };
-  const chest = joints.find(j => j.getName().startsWith('spine3'));
   const toChest = intoBind(ibm[joints.indexOf(chest)]);
   const inChest = ([x, y, z], side) => new Vector3(x * side, y, z).applyQuaternion(toChest);
 
@@ -47,9 +49,8 @@ export function fourLegs(doc, mesh) {
     const shoulder = bone('shoulder');
     shoulder.getParentNode().addChild(copy(shoulder));
     const move = inChest(WING_AT, side).toArray();
-    const inner = (name) => [...twin.keys()].find(n => n.getName().startsWith(`${name}.${tag}`));
     const leg = ['shoulder', 'arm1', 'arm2', 'arm3'].map(bone);
-    const wingPose = wingPoser({ read, tag, arm: leg, hand: ['FK.arm', 'IK.hand'].map(inner), inChest: (d) => inChest(d, side) });
+    const wingPose = wingPoser({ read, tag, shoulder, toChest, chest });
     for (const [name, clip] of Object.entries(clips)) {
       const { end } = read[name];
       for (const [node, wing] of twin) {
