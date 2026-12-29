@@ -10,9 +10,11 @@ import { keratin } from './dragonSkin';
 import { DragonFace } from './DragonFace';
 import { DragonLife, Attention } from './DragonLife';
 import { Perch } from './Perch';
+import { Downwash } from './Downwash';
 import { BreathMist } from './BreathMist';
 import { aimChain } from './aim';
 import { FlightRig } from './FlightRig';
+import type { Contact } from './railPass';
 import type { Pose } from './flight';
 import { moonRim } from './moonRim';
 import { liftHead, towardsPlayer } from './headLift';
@@ -45,6 +47,7 @@ export class Dragon {
   private rig: Perch;
   private flight: FlightRig;
   private life = new DragonLife();
+  readonly downwash: Downwash;
   readonly mist = new BreathMist();
   private lookGoal = new Vector3();
   private aim = scene3d.dragon.gaze;
@@ -57,6 +60,7 @@ export class Dragon {
   private drop = 0;
   /** Free flight: overrides the perch behind the frame. */
   private pose: Pose | null = null;
+  private rail: Contact | null = null;
   /** Head and neck are drawn over the reels while the dragon sits on its perch, px. */
   private lift: { value: number };
   private grip: PawGrip;
@@ -70,6 +74,7 @@ export class Dragon {
       if (!found) throw new Error(`dragon.glb: no bone ${prefix}`);
       return found as Bone;
     };
+    this.downwash = new Downwash(bone);
     this.head = bone('head1');
     this.jaw = bone('ago1');
     this.chain = [{ bone: bone('neck1'), share: 0.22 }, { bone: bone('neck2'), share: 0.35 }, { bone: this.head, share: 0.85 }];
@@ -134,7 +139,10 @@ export class Dragon {
   get flying(): boolean { return !!this.pose; }
 
   /** Takes the dragon off its perch; `null` = back on it. */
-  fly(pose: Pose | null): void { this.pose = pose; }
+  fly(pose: Pose | null, rail: Contact | null = null): void {
+    this.pose = pose;
+    this.rail = rail;
+  }
 
   lookAt(p: Vector3): void {
     this.lookGoal.copy(p);
@@ -195,7 +203,7 @@ export class Dragon {
       if (b.age > b.ms + d.jawMs) this.breath = null;
     }
     const blowing = !!b && b.age > d.jawMs && b.age < b.ms + d.jawMs;
-    const perched = this.current === 'idle' && !this.pose;
+    const perched = this.current === 'idle' && (!this.pose || !!this.rail?.paws[0].planted);
     const life = this.life;
     life.update(ms, perched, !!b, busy);
     this.attention.update(ms, this.lookGoal, !!b, life.interest);
@@ -210,9 +218,9 @@ export class Dragon {
     this.group.position.set(x, -y, z);
     this.group.rotation.set(pitch, yaw, roll ?? 0, 'YXZ');
     this.group.scale.setScalar(scale);
-    this.lift.value += ((this.pose ? 0 : d.headLift) - this.lift.value) * Math.min(1, dt * 0.2);
-    this.flight.after(this.group);
-    this.grip.update(dt, !this.pose, life.squeeze, life.shift);
+    this.lift.value += ((perched || !this.pose ? d.headLift : 0) - this.lift.value) * Math.min(1, dt * 0.2);
+    this.flight.after(this.group, this.rail);
+    this.grip.update(dt, !this.pose, life.squeeze, life.shift, this.rail);
     aimChain(this.chain, this.attention.head, this.aim);
     this.head.rotateY(L.headTilt * life.tilt);
 
@@ -225,6 +233,7 @@ export class Dragon {
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);
     this.wings?.(dt, this.group);
+    this.downwash.update(ms, this.group, this.rail);
     const warm = b ? Math.max(0, Math.min(1, 1 + (b.age - d.jawMs) / scene3d.fire.jet.preheatMs)) : 0;
     this.jawHeat = Math.max(warm * warm, this.jawHeat * .85 ** dt);
     const heat = Math.max(this.jawHeat, this.fire.glow);

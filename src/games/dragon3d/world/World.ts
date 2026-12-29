@@ -1,4 +1,4 @@
-import { Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
+import { Mesh, MeshBasicMaterial, PlaneGeometry, type Vector2, Vector3 } from 'three';
 import { artTexture } from '../assets';
 import { config, scene3d } from '../config';
 import type { Stage } from '../gl/Stage';
@@ -47,11 +47,12 @@ export class World {
 
   setNight(on: boolean): void { this.night = on ? 1 : 0; }
 
-  update(dt: number, flash: number): void {
+  update(dt: number, flash: number, wind: Vector2): void {
     const u = this.uniforms;
     u.uTime.value += dt / 60;
     u.uNight.value += (this.night - u.uNight.value) * Math.min(1, dt * 0.03);
     u.uFlash.value = flash;
+    u.uWind.value.copy(wind);
     const t = u.uTime.value;
     const { sway } = scene3d.scenery;
     this.stage.worldCamera.position.set(Math.sin(t * 0.23) * sway[0], Math.sin(t * 0.31) * sway[1], (Math.sin(t * 0.17) - 1) * sway[2]);

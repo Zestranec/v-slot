@@ -1,8 +1,9 @@
 import { type Bone, Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
 import { scene3d } from '../config';
+import type { Contact } from './railPass';
 import { towardsPlayer } from './headLift';
 
-const G = scene3d.dragon.grip;
+const { grip: G, rail: C } = scene3d.dragon;
 const world = new Quaternion(), parent = new Quaternion(), turn = new Quaternion();
 const from = new Vector3(), to = new Vector3();
 
@@ -92,34 +93,48 @@ export class PawGrip {
   }
 
   /** After the clip has posed the body; `hanging` = on the perch. */
-  update(dt: number, hanging: boolean, pressure = 0, shift = 0): void {
+  update(dt: number, hanging: boolean, pressure = 0, shift = 0, rail: Contact | null = null): void {
     this.weight += ((hanging ? 1 : 0) - this.weight) * Math.min(1, dt * G.ease);
-    const k = this.weight;
+    if (rail) this.weight = rail.paws[0].grip;
     for (const h of this.held) h.restore();
-    if (k >= 0.002) this.hold(k, pressure, shift);
+    if (rail || this.weight >= .002) this.hold(pressure, shift, rail);
     for (const h of this.held) h.done();
   }
 
-  private hold(k: number, pressure: number, shift: number): void {
-    for (const { upper, fore, hand, fingers, hold, pole, palm } of this.paws) {
+  private hold(pressure: number, shift: number, rail: Contact | null): void {
+    for (const [i, { upper, fore, hand, fingers, hold, pole, palm }] of this.paws.entries()) {
+      const paw = rail?.paws[i];
+      const k = paw?.grip ?? this.weight;
+      if (k < .002) continue;
+      const side = Math.sign(pole.x);
+      const lift = paw?.lift ?? 0;
+      const open = paw?.open ?? 0;
+      // The wrist clears the lip before retracting. Once planted, both
+      // targets are stationary while the elbows absorb the impact.
+      const tip = hold.clone();
+      tip.x += side * lift * 16;
+      tip.y += lift * C.wristPx;
+      tip.z -= lift * 32;
       upper.updateWorldMatrix(true, true);
       const root = upper.getWorldPosition(new Vector3());
       // a body that leans back must not pull the paw off the frame: the arm gets a little longer
       const reach = root.distanceTo(fore.getWorldPosition(from)) + from.distanceTo(hand.getWorldPosition(to));
-      const longer = 1 + (Math.min(G.stretch, Math.max(1, (root.distanceTo(hold) * 1.02) / reach)) - 1) * k;
+      const longer = 1 + (Math.min(G.stretch, Math.max(1, (root.distanceTo(tip) * 1.02) / reach)) - 1) * k;
       for (const bone of [fore, hand]) bone.position.multiplyScalar(longer);
       upper.updateWorldMatrix(false, true);
       const elbow = fore.getWorldPosition(new Vector3());
       const wrist = hand.getWorldPosition(new Vector3());
-      const tip = hold.clone();
       const bend = elbowAt(root, tip, root.distanceTo(elbow), elbow.distanceTo(wrist), pole);
       point(upper, bend, k);
       point(fore, tip, k);
       rotate(hand, palm, k);
-      const load = Math.max(0, pressure + Math.sign(pole.x) * shift * 0.65);
-      for (const { bone, curl } of fingers) {
-        const flex = scene3d.dragon.life.gripCurl * load * (curl === G.curl[1] ? 1 : 0.46);
-        bone.rotateX(-(curl + flex) * k);
+      hand.rotateX(.26 * open * k);
+      const load = Math.max(0, pressure + side * shift * .65 + (paw?.press ?? 0) * 1.65);
+      for (const [j, { bone, curl }] of fingers.entries()) {
+        const flex = scene3d.dragon.life.gripCurl * load * (j >= 5 ? 1 : .46);
+        const ray = [-.52, 0, .52, -1, 1][j % 5];
+        if (j < 5) bone.rotateZ(side * C.splay * ray * open * k);
+        bone.rotateX(-(curl * (1 - 1.32 * open) + flex) * k);
       }
     }
   }

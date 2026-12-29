@@ -152,7 +152,7 @@ export class DragonGame {
     };
     this.field.add(this.frame.group, this.reels.group);
     main.add(
-      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.director.mist, this.heatBar.group, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
+      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.director.mist, this.director.downwash.mesh, this.heatBar.group, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
     );
     hud.add(new AmbientLight(0xffffff, 0.5), ...light(0xfff0d8, 2.4, 100, 200, 900), this.controls.group);
     dim.add(this.winBox.shade);
@@ -174,7 +174,7 @@ export class DragonGame {
       this.show.update(dt);
       this.hatch.update(dt);
       this.breath.update(dt);
-      this.world.update(dt, this.fire.glow);
+      this.world.update(dt, this.fire.glow, this.director.downwash.wind);
       parts.forEach(p => p.update(dt));
     });
     keepScreenAwake(); // a running game must not let the device sleep

@@ -6,7 +6,7 @@ import { Timeline, clamp01, easeInOut } from '../gl/Timeline';
 import type { Stage } from '../gl/Stage';
 import type { DragonDirector } from './DragonDirector';
 import type { FireBreath } from './FireBreath';
-import { flightPose, orbitPose, type Pose } from './flight';
+import { orbitPose } from './flight';
 
 const V = scene3d.victory;
 /** Fire of the main layer / of the win show (behind its words). */
@@ -21,11 +21,9 @@ const FIRE_ORDER = { main: 60, show: 17 };
 export class VictoryFlight {
   private state: 'home' | 'takeoff' | 'circle' | 'return' = 'home';
   private ticket = -1;
-  private age = 0;
   private turn = 0;
   /** 1 = above the screen, 0 = on the circle. */
   private high = 1;
-  private start: Pose[] = [];
   private fireDue = false;
   private time = new Timeline();
   private ahead = new Vector3();
@@ -47,27 +45,21 @@ export class VictoryFlight {
     this.time.update(dt);
     if (this.state !== 'home' && !this.director.holds(this.ticket)) this.land(); // the nest took the dragon over
     if (on && (this.state === 'home' || this.state === 'return')) this.takeOff();
-    if (this.state === 'takeoff') this.climb(ms);
-    else if (this.state === 'circle') this.circle(ms, on);
+    if (this.state === 'circle') this.circle(ms, on);
   }
 
   private takeOff(): void {
     if (this.director.busy) return;
-    this.ticket = this.director.take();
     this.state = 'takeoff';
-    this.age = 0;
-    this.start = [this.director.pose, ...(scene3d.flights.takeoff as Pose[])];
-  }
-
-  private climb(ms: number): void {
-    this.age += ms;
-    const p = clamp01(this.age / V.takeoffMs);
-    this.director.steer(flightPose(this.start, p ** 1.3));
-    if (p < 1) return;
-    this.state = 'circle';
-    this.turn = V.from;
-    this.high = 1;
-    this.layer(this.stage.over);
+    const climb = this.director.fly('takeoff', V.takeoffMs, this.time);
+    this.ticket = this.director.current;
+    void climb.then(() => {
+      if (this.state !== 'takeoff' || !this.director.holds(this.ticket)) return;
+      this.state = 'circle';
+      this.turn = V.from;
+      this.high = 1;
+      this.layer(this.stage.over);
+    });
   }
 
   private circle(ms: number, on: boolean): void {

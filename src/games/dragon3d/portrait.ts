@@ -7,11 +7,17 @@ import { DragonDirector } from './creature/DragonDirector';
 import { FireBreath } from './creature/FireBreath';
 import { lightPerch } from './creature/dragonLight';
 import type { Stage } from './gl/Stage';
+import { Plate } from './gl/Label';
+import { ORDER } from './ui/order';
+import { towardsPlayer } from './creature/headLift';
 import { buildEnvironment } from './gl/materials';
 import { HeatBar } from './ui/HeatBar';
 import { ReelFrame } from './reels/ReelFrame';
+import { railPreview } from './railPreview';
 import { World } from './world/World';
 
+const paws = debugging('paws');
+const landing = paws || debugging('landing');
 const flight = debugging('flight');
 const wings = flight || debugging('wings');
 const claws = !wings && debugging('claws');
@@ -19,6 +25,8 @@ const compare = !wings && !claws && debugging('scales');
 const breathe = !wings && !claws && !compare && debugging('fire');
 
 function framing() {
+  if (paws) return { x: 72, y: 42, width: 378, height: 213, maxResolution: 5 };
+  if (landing) return { x: 0, y: -51, width: 540, height: 304, maxResolution: 4 };
   if (flight) return { x: 0, y: -20, width: 540, height: 364, maxResolution: 4 };
   if (wings) return { x: 0, y: 0, width: 540, height: 306, maxResolution: 4 };
   if (claws) return { x: 146, y: 136, width: 230, height: 129, maxResolution: 6 };
@@ -38,6 +46,7 @@ export function showPortrait(stage: Stage): void {
   for (const camera of [stage.camera, stage.worldCamera]) camera.setViewOffset(width, height, x, y, w, h);
   // Frame the flight against the upper valley, clear of the depth mask
   // normally hidden by the reels. Keep the aspect of the moon.
+  if (landing && !paws) stage.worldCamera.setViewOffset(width, height, 85, 0, w * .77, h * .77);
   if (wings && !flight) stage.worldCamera.setViewOffset(width, height, 104, 0, w * .68, h * .68);
   const fire = new FireBreath();
   const model = dragonModel();
@@ -46,18 +55,28 @@ export function showPortrait(stage: Stage): void {
   const dragon = new Dragon(model, fire);
   const after = mesh.material as MeshStandardMaterial;
   const director = wings || claws || breathe || compare ? null : new DragonDirector(dragon, fire);
+  const replay = landing && director ? railPreview(director) : null;
   const { aim, firstMs, pauseMs } = scene3d.fire.preview;
   let next = firstMs;
   const target = new Vector3(aim[0], -aim[1], aim[2]);
   main.environment = buildEnvironment(renderer);
   const trackLight = lightPerch(main, renderer);
-  main.add(fire.light, dragon.group, dragon.mist.mesh, fire.mesh, world.embers);
+  main.add(fire.light, dragon.group, dragon.mist.mesh, dragon.downwash.mesh, fire.mesh, world.embers);
   let paused = false;
   let time = 0;
-  if (wings || claws) {
+  if (wings || claws || landing) {
     if (wings) {
       dragon.fly([270, 175, 0, 3.51, .16, -.46, -.05]);
       dragon.play('fly', 0);
+    } else if (paws) {
+      // Only the lip fits this crop. Keep the same depth and rail shadow
+      // without clipping the meter labels at either side.
+      const m = scene3d.nestMeter;
+      const board = new Plate(ORDER.meter, { inner: false }).size(m.w, m.h).at(m.x + m.w / 2, m.y);
+      board.material.depthTest = true;
+      towardsPlayer(board.position, m.z);
+      board.scale.setScalar(1 - m.z / scene3d.cameraDistance);
+      main.add(new ReelFrame().group, board);
     } else {
       const rail = new HeatBar();
       rail.set(0, 0, true);
@@ -86,7 +105,10 @@ export function showPortrait(stage: Stage): void {
   });
   stage.start(dt => {
     if (paused || (compare && mesh.material === before)) return;
-    if (flight) {
+    if (replay) {
+      dt *= paws ? .33 : .78;
+      replay(dt);
+    } else if (flight) {
       // Track the hips through a long bank. The profile exposes all seven
       // tail joints and the head-on pass shows the full loaded stroke.
       time += dt / 60;
@@ -102,7 +124,7 @@ export function showPortrait(stage: Stage): void {
       stage.worldCamera.setViewOffset(width, height, 134 + .047 * travel, 0, w * .575, h * .575);
     } else if (wings) dt *= .38;
     fire.update(dt);
-    if (wings || claws || compare) dragon.update(dt);
+    if (replay || wings || claws || compare) dragon.update(dt);
     else if (director) director.update(dt);
     else {
       next -= dt * 1000 / 60;
@@ -112,7 +134,7 @@ export function showPortrait(stage: Stage): void {
       }
       dragon.update(dt);
     }
-    trackLight(dragon.group, claws);
-    world.update(dt, fire.glow);
+    trackLight(dragon.group, claws || landing);
+    world.update(dt, fire.glow, dragon.downwash.wind);
   });
 }

@@ -1,5 +1,8 @@
+import { Vector2 } from 'three';
+
 /** Uniforms shared by every material of the 3D background. */
 export interface WorldUniforms {
+  uWind: { value: Vector2 };
   /** Seconds. */
   uTime: { value: number };
   /** 0 = base game, 1 = Dragon's Nest (cold moonlit night, dimmer lava). */
@@ -9,4 +12,4 @@ export interface WorldUniforms {
   [name: string]: { value: unknown };
 }
 
-export const worldUniforms = (): WorldUniforms => ({ uTime: { value: 0 }, uNight: { value: 0 }, uFlash: { value: 0 } });
+export const worldUniforms = (): WorldUniforms => ({ uWind: { value: new Vector2() }, uTime: { value: 0 }, uNight: { value: 0 }, uFlash: { value: 0 } });

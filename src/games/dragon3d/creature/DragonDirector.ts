@@ -1,9 +1,10 @@
 import { type Group, Vector3 } from 'three';
 import { config, scene3d } from '../config';
 import { gameEvents } from '@/engine/headless';
-import { easeInOut, type Timeline } from '../gl/Timeline';
+import type { Timeline } from '../gl/Timeline';
 import type { Dragon } from './Dragon';
-import { flightPose, type Pose } from './flight';
+import type { Pose } from './flight';
+import { railPass, type Route } from './railPass';
 import type { FireBreath } from './FireBreath';
 
 const { reelOffsetX: RX, reelWidth: RW, cellHeight: CH, reelAreaWidth: AW, reelAreaHeight: AH } = config;
@@ -36,6 +37,7 @@ export class DragonDirector {
 
   /** The dragon model, for the scene. */
   get body(): Group { return this.dragon.group; }
+  get downwash() { return this.dragon.downwash; }
   get mist() { return this.dragon.mist.mesh; }
 
   constructor(private dragon: Dragon, private fire: FireBreath) {
@@ -72,9 +74,10 @@ export class DragonDirector {
   /** The nest has the dragon. */
   get busy(): boolean { return this.feature; }
   holds(ticket: number): boolean { return this.flight === ticket; }
-  take(): number {
+  take(load = false): number {
     this.dragon.stopBreath();
-    this.dragon.play('fly', 0.25);
+    if (load) this.dragon.play('idle', .18);
+    else this.dragon.play('fly', .25);
     return ++this.flight;
   }
   steer(pose: Pose): void { this.dragon.fly(pose); }
@@ -86,18 +89,24 @@ export class DragonDirector {
   set hidden(v: boolean) { this.dragon.group.visible = !v; }
 
   /** A scripted flight (config.json → scene3d.flights) from where the dragon is; `return` and `rise` end on the perch. */
-  async fly(name: keyof typeof scene3d.flights, ms: number, time: Timeline): Promise<void> {
+  async fly(name: Route, ms: number, time: Timeline): Promise<void> {
     const { dragon } = this;
     const path = scene3d.flights[name] as Pose[];
     const home = name === 'return' || name === 'rise';
-    const start = name === 'hide' || name === 'dive' ? [dragon.at] : [];
-    const keys = [...start, ...path, ...(home ? [dragon.perch] : [])];
-    const ticket = this.take();
-    let landing = false;
+    const leaves = name === 'takeoff' || name === 'hide' || name === 'dive';
+    const load = leaves && !dragon.flying;
+    const keys = [...(leaves ? [dragon.at] : []), ...path, ...(home ? [dragon.perch] : [])];
+    const ticket = this.take(load);
+    let switched = false;
     await time.run(ms, (p) => {
       if (!this.holds(ticket)) return;
-      dragon.fly(flightPose(keys, name === 'burst' ? p ** 1.25 : easeInOut(p)));
-      if (home && !landing && p > 0.72) { landing = true; dragon.play('idle', 0.6); }
+      if (home) keys[keys.length - 1] = dragon.perch;
+      const { pose, rail, fadeMs } = railPass(name, keys, ms, p, load);
+      dragon.fly(pose, rail);
+      if (!switched && fadeMs !== undefined) {
+        dragon.play(home ? 'idle' : 'fly', fadeMs / 1000);
+        switched = true;
+      }
     });
     if (home && this.holds(ticket)) dragon.fly(null);
   }

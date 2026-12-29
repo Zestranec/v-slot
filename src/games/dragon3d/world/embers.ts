@@ -1,5 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, ShaderMaterial } from 'three';
-import { config } from '../config';
+import { config, scene3d } from '../config';
 import type { WorldUniforms } from './uniforms';
 
 /** Sparks rising over the whole screen (game px space); all motion runs on the GPU. */
@@ -13,11 +13,17 @@ export function buildEmbers(u: WorldUniforms, count: number, z: number): Points 
   const points = new Points(g, new ShaderMaterial({
     uniforms: { ...u, uPx: { value: 1 } }, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: /* glsl */ `
+      uniform vec2 uWind;
       attribute vec4 aSeed; uniform float uTime, uPx; varying float vA; varying float vHeat;
       void main() {
         float t = fract(aSeed.z + uTime * (0.03 + 0.07 * aSeed.w));
         float x = aSeed.x * ${W}.0 + sin(uTime * (0.5 + aSeed.w) + aSeed.y * 40.0) * 22.0 * t + t * 30.0;
         vec3 p = vec3(x, -${H}.0 + t * ${H}.0 * (0.75 + 0.35 * aSeed.y), ${z.toFixed(1)} + aSeed.w * 160.0);
+        float side = p.x - ${(W / 2).toFixed(1)};
+        float flow = mix(uWind.x, uWind.y, step(0., side));
+        float distanceToLip = abs(p.y + ${scene3d.nestMeter.y.toFixed(1)});
+        flow *= (1. - smoothstep(30., 250., distanceToLip)) * (.55 + .7 * aSeed.x);
+        p.xy += flow * vec2(clamp(side / 74., -1., 1.), -.46 + .32 * sin(side * .075));
         vA = smoothstep(0.0, 0.08, t) * smoothstep(1.0, 0.45, t) * (0.6 + 0.4 * sin(uTime * 9.0 + aSeed.x * 90.0));
         vHeat = 1.0 - t;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);

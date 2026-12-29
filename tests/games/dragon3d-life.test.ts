@@ -3,15 +3,12 @@ import {
   type DirectionalLight, Group, type Matrix3, type Mesh, MeshStandardMaterial, Scene, ShaderLib, type SkinnedMesh, Vector3, type WebGLRenderer,
 } from 'three';
 import { orbitPose } from '../../src/games/dragon3d/creature/flight';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 vi.stubGlobal('window', { location: { search: '' } });
+const { loadDragon } = await import('./dragon3d-fixture');
 const { config, scene3d } = await import('../../src/games/dragon3d/config');
 const { DragonLife, Attention, blinkAt } = await import('../../src/games/dragon3d/creature/DragonLife');
-const { Dragon } = await import('../../src/games/dragon3d/creature/Dragon');
 const { DragonDirector, cellCenter } = await import('../../src/games/dragon3d/creature/DragonDirector');
-const { FireBreath } = await import('../../src/games/dragon3d/creature/FireBreath');
 const { lightPerch } = await import('../../src/games/dragon3d/creature/dragonLight');
 const L = scene3d.dragon.life;
 
@@ -73,18 +70,6 @@ describe('Dragon 3D attention and breathing', () => {
     expect(life.lean).toBeGreaterThan(0);
   });
 });
-
-async function loadDragon() {
-  // The real quantized skin and animation tracks, with only image decoding skipped in Node.
-  const fs: { readFileSync(p: string): Uint8Array } = await import('node:' + 'fs');
-  const bytes = fs.readFileSync('public/games/dragon3d/dragon.glb');
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    .register(() => ({ name: 'testMaterial', loadMaterial: async () => new MeshStandardMaterial() }));
-  const model = await loader.parseAsync(new Uint8Array(bytes).buffer, '');
-  const fire = new FireBreath();
-  const dragon = new Dragon(model, fire);
-  return { dragon, model, fire };
-}
 
 describe('Dragon 3D production skeleton', () => {
   it('aligns the moving reflection with the two corneas on the packed mesh', async () => {
