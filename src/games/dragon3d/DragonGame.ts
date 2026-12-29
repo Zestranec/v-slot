@@ -153,7 +153,7 @@ export class DragonGame {
       ...light(0xffe2c0, 1.9, 60, 40, 900), // key: warm, from the player's left shoulder
       ...light(0x7f9dff, 2.2, 620, -500, -350), // rim: the moon behind the dragon
       ...light(0xff5a18, 1.5, 270, 1500, 200), // bounce: lava below
-      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.heatBar.group, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
+      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.director.mist, this.heatBar.group, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
     );
     hud.add(new AmbientLight(0xffffff, 0.5), ...light(0xfff0d8, 2.4, 100, 200, 900), this.controls.group);
     dim.add(this.winBox.shade);

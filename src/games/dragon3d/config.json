@@ -33,11 +33,23 @@
       "x": 200, "y": 222, "z": -20, "scale": 10.5, "yaw": 0.45, "pitch": -0.7,
       "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.52, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 25, "headLift": 340,
       "rim": { "color": "#5f8cff", "power": 0.6, "sharp": 3.2, "from": [0.35, 0.9, 0.1] },
+      "life": {
+        "breathMs": [3250, 4780], "inhale": 0.39, "chestLift": 5.5, "ribExpansion": 0.018,
+        "headSize": 1.12, "headTilt": 0.095, "neckPitch": 0.044, "shiftPx": 9, "shiftMs": [4400, 7800],
+        "wingLift": 0.046, "wingLagMs": 185, "gripCurl": 0.16,
+        "jawRestAngle": 0.025, "jawRelax": 0.86, "exhaleJaw": 0.35,
+        "firstBlinkMs": 1320, "blinkEveryMs": [2500, 5800], "blinkMs": [74, 39, 144],
+        "eyeMs": 36, "followMs": 130, "fireAimMs": 96, "engagedAim": 0.83, "reactionMs": 370,
+        "gazeLimits": { "top": 171, "near": 175, "downSlope": 0.59 },
+        "focusMs": 2100, "eyeContact": [108, 760, 990], "headHit": [86, 57], "flinchPx": 13, "leanPx": 22,
+        "settleAfterMs": 20000, "settleMs": 5100, "restLook": [295, 418, 195], "firstLook": [540, 325, 360],
+        "mist": { "lifeMs": 1150, "rise": 41, "size": 37, "opacity": 0.23 }
+      },
       "grip": {"paws": [[213, 189, 45], [309, 189, 45]], "hand": [0.1, 0.6, 0.8], "curl": [0.1, 0.35], "elbow": [1, 0.25, -0.3], "ease": 0.12, "stretch": 1.4}
     },
     "fire": { "particles": 520, "rate": 260, "size": 110, "life": 0.75, "spread": 0.2, "reach": 0.6, "light": 420 },
     "idle": {
-      "firstMs": 1600, "fireEveryMs": [9000, 15000], "gazeEveryMs": [2600, 6000], "fireMs": 1900, "roarChance": 0.3,
+      "firstMs": 6000, "lookX": [55, 550], "lookY": [200, 520], "lookZ": [185, 460], "fireEveryMs": [12000, 18500], "gazeEveryMs": [2100, 4100], "fireMs": 1900, "roarChance": 0.3,
       "target": { "x": 560, "y": 120, "z": 330 }
     },
     "nestMeter": { "x": 24, "y": 217, "w": 492, "h": 31, "z": 50, "spinsW": 148, "totalW": 152 },

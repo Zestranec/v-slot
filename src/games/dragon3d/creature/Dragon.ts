@@ -2,7 +2,11 @@ import {
   AnimationMixer, Group, LoopOnce, type AnimationAction, type AnimationClip, type Bone, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
   Vector3,
 } from 'three';
-import { scene3d } from '../config';
+import { config, scene3d } from '../config';
+import { DragonFace } from './DragonFace';
+import { DragonLife, Attention } from './DragonLife';
+import { Perch } from './Perch';
+import { BreathMist } from './BreathMist';
 import { aimChain } from './aim';
 import type { Pose } from './flight';
 import { moonRim } from './moonRim';
@@ -15,6 +19,7 @@ type Clip = 'idle' | 'roar' | 'fly';
 interface Breath { target: () => Vector3; ms: number; age: number; power: number; shape: JetShape; onHit?: () => void }
 
 const X = new Vector3(1, 0, 0);
+const L = scene3d.dragon.life;
 
 /**
  * The rigged dragon hanging on the reel frame by its front paws (`PawGrip`). Authored clips (idle / roar / fly)
@@ -30,14 +35,18 @@ export class Dragon {
   private jaw: Bone;
   private head: Bone;
   private skin: MeshStandardMaterial;
-  private look = new Vector3();
+  private attention: Attention;
+  private face: DragonFace;
+  private rig: Perch;
+  private life = new DragonLife();
+  readonly mist = new BreathMist();
   private lookGoal = new Vector3();
-  private aim = 0;
+  private aim = scene3d.dragon.gaze;
   private aimGoal = scene3d.dragon.gaze;
   private mouthOpen = 0;
   private breath: Breath | null = null;
   private mouthAt = new Vector3();
-  private time = 0;
+  private snout = new Vector3();
   private drop = 0;
   /** Free flight: overrides the perch behind the frame. */
   private pose: Pose | null = null;
@@ -66,6 +75,8 @@ export class Dragon {
     this.skin = body!.material as MeshStandardMaterial;
     this.lift = liftHead(body!, new Map(this.chain.map(({ bone: b }, i) => [b, [0.3, 0.7, 1][i]])));
     moonRim(this.skin);
+    this.face = new DragonFace(body!, this.head);
+    this.rig = new Perch(bone, this.head, this.jaw, this.chain.slice(0, 2).map(b => b.bone));
     this.skin.envMapIntensity = 0.55;
     this.group.add(gltf.scene);
     this.grip = new PawGrip(gltf.scene);
@@ -80,8 +91,9 @@ export class Dragon {
     this.actions.roar.setLoop(LoopOnce, 1).clampWhenFinished = true;
     this.actions.idle.play();
     this.mixer.addEventListener('finished', () => this.play('idle'));
-    this.lookGoal.set(d.x + 220, -420, 500);
-    this.look.copy(this.lookGoal);
+    const [x, y, z] = L.firstLook;
+    this.lookGoal.set(x, -y, z);
+    this.attention = new Attention(this.lookGoal);
   }
 
   play(name: Clip, fade = 0.35): void {
@@ -96,7 +108,8 @@ export class Dragon {
   /** Where the dragon sits between flights (or is right now, with the drop of a roar). */
   get perch(): Pose {
     const d = scene3d.dragon;
-    return [d.x, d.y + this.drop, d.z - this.drop * 1.5, d.scale, d.yaw, d.pitch];
+    const { shift, lift, lean } = this.life;
+    return [d.x + shift * L.shiftPx, d.y + this.drop - lift, d.z - this.drop * 1.5 + lean, d.scale, d.yaw, d.pitch];
   }
 
   /** Where it is right now, flying or not. */
@@ -108,6 +121,36 @@ export class Dragon {
 
   lookAt(p: Vector3): void {
     this.lookGoal.copy(p);
+  }
+
+  get resting(): boolean { return this.life.resting; }
+  get roaring(): boolean { return this.current === 'roar'; }
+
+  /** Match the hit area to the current projected skull, including after a head turn. */
+  notice(x: number, y: number): void {
+    const p = this.snout.set(0, 6, 1).applyMatrix4(this.head.matrixWorld);
+    const { width, height } = config.canvas;
+    const d = scene3d.cameraDistance;
+    const k = d / (d - p.z);
+    const dx = x - (width / 2 + (p.x - width / 2) * k);
+    const dy = y - (height / 2 - (p.y + height / 2) * k);
+    const [rx, ry] = L.headHit;
+    const hit = (dx / (rx * k)) ** 2 + (dy / (ry * k)) ** 2 <= 1;
+    this.life.wake(hit);
+    if (hit) this.meetEyes();
+    else this.lookGoal.set(x, -y, 260);
+  }
+
+  meetEyes(): void {
+    const [x, y, z] = L.eyeContact;
+    this.lookGoal.set(x, -y, z);
+  }
+
+  /** Cancel a decorative idle display before a new look target is set.
+   * Game breaths have their own stop and hit timing and never use this path. */
+  interruptIdle(): void {
+    if (this.roaring) this.play('idle');
+    this.breath = null;
   }
 
   /** Breathes fire at a (moving) target; a new breath replaces the running one. `onHit`: the first flames have arrived. */
@@ -122,22 +165,26 @@ export class Dragon {
 
   get breathing(): boolean { return !!this.breath; }
 
-  update(dt: number): void {
-    this.time += dt / 60;
+  update(dt: number, busy = false): void {
+    const ms = dt * 1000 / 60;
+    this.rig.restore();
     this.mixer.update(dt / 60);
     const b = this.breath;
     const d = scene3d.dragon;
     if (b) {
-      b.age += (dt * 1000) / 60;
+      b.age += ms;
       this.lookGoal.copy(b.target());
       if (b.age > b.ms + d.jawMs) this.breath = null;
     }
     const blowing = !!b && b.age > d.jawMs && b.age < b.ms + d.jawMs;
-    this.look.lerp(this.lookGoal, Math.min(1, dt * (b ? 0.16 : 0.045)));
+    const perched = this.current === 'idle' && !this.pose;
+    const life = this.life;
+    life.update(ms, perched, !!b, busy);
+    this.attention.update(ms, this.lookGoal, !!b, life.interest);
+    this.rig.pose(life);
     // the roar clip throws the head back by itself: let it, unless there is fire to aim
-    this.aimGoal = b ? 1 : this.current === 'idle' && !this.pose ? d.gaze : 0;
+    this.aimGoal = b ? 1 : perched ? d.gaze + (L.engagedAim - d.gaze) * life.interest : 0;
     this.aim += (this.aimGoal - this.aim) * Math.min(1, dt * 0.1);
-    this.sway();
     // the roar rears up: step back and down so the head stays on screen
     const rear = this.current === 'roar' ? d.roarDrop : 0;
     this.drop += (rear - this.drop) * Math.min(1, dt * 0.06);
@@ -146,27 +193,26 @@ export class Dragon {
     this.group.rotation.set(pitch, yaw, roll ?? 0, 'YXZ');
     this.group.scale.setScalar(scale);
     this.lift.value += ((this.pose ? 0 : d.headLift) - this.lift.value) * Math.min(1, dt * 0.2);
-    this.grip.update(dt, !this.pose);
-    aimChain(this.chain, this.look, this.aim);
+    this.grip.update(dt, !this.pose, life.squeeze, life.shift);
+    aimChain(this.chain, this.attention.head, this.aim);
+    this.head.rotateY(L.headTilt * life.tilt);
 
-    const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : this.pose ? 0.75 : 0.12 + 0.1 * Math.sin(this.time * 1.7);
+    // The authored idle clip has a wide gape. Relax the hinge between
+    // exhales and give the original clip full control for roaring and flight.
+    this.jaw.rotation.x += (L.jawRestAngle - this.jaw.rotation.x) * life.jawRelax;
+    const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : this.pose ? 0.75 : L.exhaleJaw * life.exhale;
     this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 0.22);
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);
+    this.face.update(this.attention.eyes, life, Math.min(1, this.aim / d.gaze));
+    this.mist.update(ms, this.face, this.lift.value, perched && !b ? life.exhale : 0);
 
     if (b?.onHit && b.age > d.jawMs + b.shape.life * 1000 * scene3d.fire.reach) {
       b.onHit();
       b.onHit = undefined;
     }
-    if (b && blowing) this.fire.jet(this.mouth(), this.look, b.power, dt, b.shape);
-    this.skin.emissiveIntensity = d.glow * (0.8 + 0.2 * Math.sin(this.time * 2.3)) + this.fire.glow * 0.8;
-  }
-
-  /** Small procedural drift, so the idle loop never looks looped. */
-  private sway(): void {
-    const t = this.time;
-    this.look.x += Math.sin(t * 0.7) * 0.7;
-    this.look.y += Math.sin(t * 0.93) * 0.5;
+    if (b && blowing) this.fire.jet(this.mouth(), this.attention.head, b.power, dt, b.shape);
+    this.skin.emissiveIntensity = d.glow * (0.74 + 0.32 * life.inhale) + this.fire.glow * 0.8;
   }
 
   /** Where the open mouth is seen (with the lift): the fire starts there. */

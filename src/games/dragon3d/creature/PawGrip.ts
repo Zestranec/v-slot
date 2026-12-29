@@ -92,15 +92,15 @@ export class PawGrip {
   }
 
   /** After the clip has posed the body; `hanging` = on the perch. */
-  update(dt: number, hanging: boolean): void {
+  update(dt: number, hanging: boolean, pressure = 0, shift = 0): void {
     this.weight += ((hanging ? 1 : 0) - this.weight) * Math.min(1, dt * G.ease);
     const k = this.weight;
     for (const h of this.held) h.restore();
-    if (k >= 0.002) this.hold(k);
+    if (k >= 0.002) this.hold(k, pressure, shift);
     for (const h of this.held) h.done();
   }
 
-  private hold(k: number): void {
+  private hold(k: number, pressure: number, shift: number): void {
     for (const { upper, fore, hand, fingers, hold, pole, palm } of this.paws) {
       upper.updateWorldMatrix(true, true);
       const root = upper.getWorldPosition(new Vector3());
@@ -116,7 +116,11 @@ export class PawGrip {
       point(upper, bend, k);
       point(fore, tip, k);
       rotate(hand, palm, k);
-      for (const { bone, curl } of fingers) bone.rotateX(-curl * k);
+      const load = Math.max(0, pressure + Math.sign(pole.x) * shift * 0.65);
+      for (const { bone, curl } of fingers) {
+        const flex = scene3d.dragon.life.gripCurl * load * (curl === G.curl[1] ? 1 : 0.46);
+        bone.rotateX(-(curl + flex) * k);
+      }
     }
   }
 }

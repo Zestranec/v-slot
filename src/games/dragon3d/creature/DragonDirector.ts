@@ -21,7 +21,10 @@ const between = ([a, b]: number[]) => a + Math.random() * (b - a);
  */
 export class DragonDirector {
   private idleIn = scene3d.idle.firstMs;
-  private gazeIn = 0;
+  private gazeIn = scene3d.dragon.life.focusMs;
+  private glanced = false;
+  private dozing = false;
+  private ambient = false;
   private shows = 0;
   private spinning = false;
   private fast = false;
@@ -33,10 +36,12 @@ export class DragonDirector {
 
   /** The dragon model, for the scene. */
   get body(): Group { return this.dragon.group; }
+  get mist() { return this.dragon.mist.mesh; }
 
   constructor(private dragon: Dragon, private fire: FireBreath) {
     const on = gameEvents.on.bind(gameEvents);
     on('spinStart', ({ turbo, quick }) => {
+      this.interruptIdle();
       this.spinning = true;
       this.fast = turbo || quick;
       dragon.lookAt(new Vector3(RX + AW / 2, -(RY + AH * 0.6), 160));
@@ -115,11 +120,23 @@ export class DragonDirector {
   /** Keeps an eye on something (a hatching egg). */
   watch(at: Vector3): void { this.dragon.lookAt(at); }
 
+  /** A gesture can interrupt the occasional idle display, never a game effect. */
+  private interruptIdle(): void {
+    this.dozing = false;
+    if (!this.ambient) return;
+    this.ambient = false;
+    this.dragon.interruptIdle();
+  }
+
   /** The player tapped somewhere: the dragon glances there. */
   notice(x: number, y: number): void {
-    if (this.dragon.breathing) return;
-    this.dragon.lookAt(new Vector3(x, -y, 260));
-    this.gazeIn = 1600;
+    if (this.spinning || this.feature || this.dragon.flying) return;
+    if (!this.ambient && (this.dragon.breathing || this.dragon.roaring)) return;
+    this.interruptIdle();
+    this.dragon.notice(x, y);
+    this.glanced = true;
+    this.gazeIn = scene3d.dragon.life.focusMs;
+    this.idleIn = Math.max(this.idleIn, this.gazeIn);
   }
 
   private rest(): void { this.idleIn = between(scene3d.idle.fireEveryMs); }
@@ -127,16 +144,36 @@ export class DragonDirector {
   update(dt: number): void {
     const ms = (dt * 1000) / 60;
     this.time += ms / 1000;
-    this.dragon.update(dt);
-    if (this.spinning || this.feature || this.dragon.breathing || this.dragon.flying) return;
+    const busy = this.spinning || this.feature || this.dragon.flying;
+    this.dragon.update(dt, busy);
+    if (busy || this.dragon.breathing || this.dragon.roaring) return;
+    this.ambient = false;
+    if (this.dragon.resting) {
+      if (this.dozing) return;
+      this.dozing = true;
+      const [x, y, z] = scene3d.dragon.life.restLook;
+      this.dragon.lookAt(new Vector3(x, -y, z));
+      return;
+    }
+    if (this.dozing) {
+      this.dozing = false;
+      this.gazeIn = 0;
+      this.idleIn = Math.max(this.idleIn, scene3d.dragon.life.focusMs);
+    }
     this.gazeIn -= ms;
     if (this.gazeIn <= 0) {
       this.gazeIn = between(scene3d.idle.gazeEveryMs);
-      this.dragon.lookAt(new Vector3(between([60, 520]), -between([120, 620]), between([250, 700])));
+      if (!this.glanced) this.dragon.meetEyes();
+      else {
+        const { lookX, lookY, lookZ } = scene3d.idle;
+        this.dragon.lookAt(new Vector3(between(lookX), -between(lookY), between(lookZ)));
+      }
+      this.glanced = !this.glanced;
     }
     this.idleIn -= ms;
     if (this.idleIn > 0) return;
     this.rest();
+    this.ambient = true;
     // show off: a full roar, or a long flame across the sky
     if (this.shows++ && Math.random() < scene3d.idle.roarChance) {
       this.dragon.play('roar');

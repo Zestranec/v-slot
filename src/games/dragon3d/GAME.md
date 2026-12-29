@@ -45,9 +45,20 @@ Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer 
 
 **It hangs on the frame** by its front paws, like the painted dragon of the 2D game: `dragon.pitch` rears the body up behind the reels and `creature/PawGrip.ts` (two-bone IK after the clip; the arm may stretch up to `grip.stretch`; bones are put back to the clip's pose first, as the mixer skips unchanged tracks) keeps both paws at `dragon.grip.paws` (game px + px towards the player) whatever the body does, claws over the top edge. It lets go for every flight and grabs the frame again on landing (`grip.ease`). The paws stay between the two texts of the plate on the frame (`nestMeter.spinsW` / `totalW`, `heatBar.labelW`): move them together. The wings stay open (`tools/model/wing-pose.mjs`, `HOLD`): one moment of the flight clip, turned at the shoulder only, so the membranes never crumple; the right one lies low and leaves the castle and the moon in sight.
 
+### Breathing, gaze and touch
+
+Tune these behaviours in `config.json` under `scene3d.dragon.life`. The timing of idle displays lives in `scene3d.idle`. Durations use game time in milliseconds.
+
+- `creature/DragonLife.ts` controls the breathing cycle, shifts in weight, blinking, attention and rest. The eyes move first. The neck eases towards the target within `gazeLimits` so the muzzle stays above the symbols. A fire jet tracks its exact target.
+- `creature/Perch.ts` restores the previous clip pose before the mixer advances, then adds chest expansion, neck motion and delayed wing motion. `PawGrip` varies the curl of the claws while keeping the wrists on the frame.
+- `creature/DragonFace.ts` uses the original sculpt coordinates to animate both eyelids, irises and nostrils on the skinned mesh. If the head is resculpted, check `sculptToHead` against `FRAMES.head`, the head joint bind transform and the positions of `EYE` and `NOSTRIL` in `tools/head/shape.py`. `BreathMist` emits one instanced batch from both nostrils during a quiet exhale.
+- To check the response, tap the snout, then tap a bottom corner. Watch the eyes, neck and paw contact through a full breath. Leave the game alone until the dragon lowers its head. Tap again to wake it. The rig regression test loads the shipped GLB with the original clips and skips texture decoding.
+
 | Event | Dragon |
 |---|---|
-| idle | looks around, glances at taps, breathes a long flame every 9–15 s, sometimes roars |
+| idle | looks around, meets the player's gaze, blinks and exhales mist. First fire after 6 s, later displays every 12–18.5 s of available idle time |
+| quiet for 20 s | settles against the frame, lowers the wings and nearly closes the eyes for a few seconds |
+| tap in idle | turns towards the tap. Touching the head makes it flinch, blink and lean towards the player |
 | `spinStart` / `symbolLanding` | watches the reels / the landed egg, then every hatching egg |
 | `anticipationStart` | breathes on the teasing column until it lands; the column catches fire only when the flames reach it (`fire.reach` = share of a particle's life the flight takes) |
 | `winTier` (BIG+) | circles around the words and breathes fire at every new tier (`VictoryFlight`) |
