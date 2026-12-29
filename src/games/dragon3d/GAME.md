@@ -143,7 +143,7 @@ The jackpot uses the existing `celebration.max` threshold (175×). It has no sep
 
 ### Playing with the dragon (V11 and V12)
 
-Open `?game=dragon3d&lang=ru&debug=touch` in Vite for a close-up without the spin loop. The rail shows gesture hints, then changes as the dragon purrs or growls. The same gestures work on the perch in the game.
+Open `?game=dragon3d&lang=ru&view=touch` on GitHub Pages or in Vite for a close-up without the spin loop. The original `debug=touch` shortcut also works in development. The rail shows gesture hints, then changes as the dragon purrs or growls. The same gestures work on the perch in the game.
 
 - Move across the canvas or drag a finger. The eyes move first and the neck follows. The top and bottom stops apply to the neck only. The first touch near the projected skull elicits a startled blink and sniff.
 - **Petting (V12).** Press and drag slowly across the cheeks or the bridge of the nose. A stroke can even soothe a growl until the dragon commits to the bite. On a continuous stroke, the eyelids settle almost shut, the jaw relaxes and the shoulders roll the muzzle towards the finger. The claws stay planted. A resting hand after a successful stroke is safe until contact breaks or teasing resumes.

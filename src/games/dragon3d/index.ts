@@ -1,5 +1,5 @@
 import { debugging, type StandaloneGame } from '@/engine/headless';
-import { config } from './config';
+import { config, touchView } from './config';
 import { loadAssets } from './assets';
 import { Stage } from './gl/Stage';
 import { DragonGame } from './DragonGame';
@@ -8,7 +8,8 @@ import { DragonGame } from './DragonGame';
 const dragon: StandaloneGame = {
   config,
   async launch(onProgress) {
-    const preview = import.meta.env.DEV && ['dragon', 'fire', 'scales', 'wings', 'claws', 'flight', 'landing', 'paws', 'emotions', 'eyes', 'streaks', 'touch'].some(debugging) ? await import('./portrait') : null;
+    const devPreview = import.meta.env.DEV && ['dragon', 'fire', 'scales', 'wings', 'claws', 'flight', 'landing', 'paws', 'emotions', 'eyes', 'streaks', 'touch'].some(debugging);
+    const preview = touchView() || devPreview ? await import('./portrait') : null;
     const stage = new Stage(preview?.crop);
     await loadAssets(Math.min(4, stage.renderer.capabilities.getMaxAnisotropy()), onProgress);
     if (import.meta.env.DEV && (debugging('inferno') || debugging('jackpot'))) {

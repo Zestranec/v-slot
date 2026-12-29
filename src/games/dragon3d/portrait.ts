@@ -1,6 +1,6 @@
 import { type MeshStandardMaterial, type SkinnedMesh, Vector3 } from 'three';
 import { debugging, t } from '@/engine/headless';
-import { config, scene3d } from './config';
+import { config, scene3d, touchView } from './config';
 import { dragonModel } from './assets';
 import { Dragon } from './creature/Dragon';
 import { DragonVoice } from './creature/DragonVoice';
@@ -19,7 +19,7 @@ import { eyePreview, expressionPreview } from './facePreview';
 import { railPreview } from './railPreview';
 import { World } from './world/World';
 
-const touch = debugging('touch');
+const touch = touchView() || debugging('touch');
 const eyes = debugging('eyes');
 const emotions = !eyes && (debugging('emotions') || debugging('streaks'));
 const paws = debugging('paws');
@@ -45,7 +45,7 @@ function framing() {
 }
 export const crop = framing();
 
-/** Dev-only close-up of the actual perch, with the same gestures and lighting. */
+/** Close-up of the actual perch, with the same gestures and lighting. */
 export function showPortrait(stage: Stage): void {
   const { main, renderer, canvas } = stage;
   const { width, height } = config.canvas;

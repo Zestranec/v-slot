@@ -18,6 +18,11 @@ export const config = resolveConfig(rawConfig);
 /** 3D scene tuning: cameras, dragon, fire, reels (config.json → scene3d). */
 export const scene3d = raw.scene3d;
 
+/** Standalone interaction view for the public site, without the spin loop. */
+export function touchView(): boolean {
+  return new URLSearchParams(window.location.search).get('view') === 'touch';
+}
+
 export type UiAnchorName = keyof typeof raw.skin.ui;
 /** Game px per px of the original mockup. */
 export const SKIN_SCALE = config.canvas.width / raw.skin.sourceWidth;
