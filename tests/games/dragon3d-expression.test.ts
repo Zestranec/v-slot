@@ -243,15 +243,20 @@ it('unlocks audio on input, discards stale decodes and fades the only live cue o
   const { DragonVoice } = await import('../../src/games/dragon3d/creature/DragonVoice');
   const start = vi.fn(), stop = vi.fn(), fade = vi.fn(), unlock = vi.fn();
   const playbackRate = { value: 0 };
+  const attack = vi.fn(), sources: { loop: boolean }[] = [];
   class Context {
     currentTime = 0;
     state = 'running';
     constructor() { unlock(); }
     async decodeAudioData() { return { duration: 1.5 }; }
     createGain() {
-      return { context: this, gain: { setTargetAtTime: fade }, connect: vi.fn() };
+      return { context: this, gain: { setTargetAtTime: fade, setValueAtTime: vi.fn(), linearRampToValueAtTime: attack }, connect: vi.fn() };
     }
-    createBufferSource() { return { start, stop, playbackRate, connect: (node: unknown) => node }; }
+    createBufferSource() {
+      const source = { start, stop, playbackRate, loop: false, connect: (node: unknown) => node };
+      sources.push(source);
+      return source;
+    }
   }
   const input = Object.assign(new EventTarget(), { AudioContext: Context });
   const doc = Object.assign(new EventTarget(), { hidden: false });
@@ -283,4 +288,11 @@ it('unlocks audio on input, discards stale decodes and fades the only live cue o
   doc.hidden = true;
   doc.dispatchEvent(new Event('visibilitychange'));
   expect(stop).toHaveBeenCalledTimes(2);
+  doc.hidden = false;
+  await voice.play('purr', 1);
+  expect(sources.map(s => s.loop)).toEqual([false, false, true]);
+  expect(start).toHaveBeenLastCalledWith(0);
+  expect(attack).toHaveBeenCalledWith(E.purr.gain, E.purr.fadeInMs / 1000);
+  voice.stop(E.purr.fadeOutMs);
+  expect(stop).toHaveBeenLastCalledWith(E.purr.fadeOutMs / 1000);
 });

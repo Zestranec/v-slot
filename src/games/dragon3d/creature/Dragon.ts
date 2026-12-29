@@ -248,14 +248,14 @@ export class Dragon {
     this.flight.after(this.group, this.rail);
     aimChain(this.chain, this.attention.head, this.aim);
     this.head.rotateY(L.headTilt * life.tilt + (b ? 0 : face.tilt));
-    if (!b && !this.roaring) this.head.rotateX(face.pitch + d.expression.roar.headLift * face.bellow * (1 - .85 * this.cameraAim));
+    if (!b && !this.roaring) this.head.rotateX(face.pitch + touch.pet.pitch + d.expression.roar.headLift * face.bellow * (1 - .85 * this.cameraAim));
 
     touch.reach(this.group);
     this.grip.update(dt, !this.pose, life.squeeze, life.shift, this.rail);
 
     // Fly with the jaw mostly shut between breaths. Keep the roar and
     // the aimed jet free to open the full hinge.
-    const resting = face.active ? .08 : L.exhaleJaw;
+    const resting = face.active ? .08 : L.exhaleJaw * (1 - .93 * touch.pet.warmth);
     const gape = b?.spit ? .37 + .63 * b.power : 1;
     const open = b && b.age < b.ms + b.windup ? gape : this.roaring ? 0 : this.pose ? .09 : resting * life.exhale;
     const jaw = face.hinge(ms, open, !!b || this.roaring, touch.jaw) * (1 - this.cameraAim * (1 - J.jawScale));

@@ -6,10 +6,11 @@ import roar from '../art/roar.wav?url';
 import cackle from '../art/cackle.wav?url';
 import jackpot from '../art/jackpot.wav?url';
 import snarl from '../art/snarl.wav?url';
+import purr from '../art/purr.wav?url';
 import snap from '../art/snap.wav?url';
 
 const E = scene3d.dragon.expression;
-const clips = { laugh: chuckle, spit, roar, cackle, jackpot, snarl, snap };
+const clips = { laugh: chuckle, spit, roar, cackle, jackpot, snarl, snap, purr };
 type Cue = keyof typeof clips;
 
 /** A single voice for the adult. Decode off the critical loading path.
@@ -40,14 +41,15 @@ export class DragonVoice {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.stop(); });
   }
 
-  stop(): void {
+  stop(fadeMs = 40): void {
     this.ticket++;
     if (!this.current) return;
     const { source, gain } = this.current;
     const now = gain.context.currentTime;
-    gain.gain.cancelScheduledValues?.(now);
-    gain.gain.setTargetAtTime(0, now, .008);
-    source.stop(now + .04);
+    if (gain.gain.cancelAndHoldAtTime) gain.gain.cancelAndHoldAtTime(now);
+    else gain.gain.cancelScheduledValues?.(now);
+    gain.gain.setTargetAtTime(0, now, fadeMs / 5000);
+    source.stop(now + fadeMs / 1000);
     this.current = undefined;
   }
 
@@ -63,10 +65,12 @@ export class DragonVoice {
     if (ticket !== this.ticket || ctx.state !== 'running') return;
     const elapsed = (ctx.currentTime - start) * rate;
     const duration = Math.min(buffer.duration, clipMs / 1000);
-    if (elapsed >= duration) return;
+    const loop = cue === 'purr';
+    if (!loop && elapsed >= duration) return;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     source.buffer = buffer;
+    source.loop = loop;
     source.playbackRate.value = rate;
     gain.gain.value = E[cue].gain * strength;
     source.connect(gain).connect(ctx.destination);
@@ -76,6 +80,14 @@ export class DragonVoice {
       if (this.current?.source === source) this.current = undefined;
     };
     this.current = { source, gain };
+    if (loop) {
+      // The seam is crossfaded in the file. Fade only the initial attack.
+      const now = ctx.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(E.purr.gain * strength, now + E.purr.fadeInMs / 1000);
+      source.start(0);
+      return;
+    }
     if (duration < buffer.duration) {
       // The short snort ends in the pause after the second syllable.
       const end = ctx.currentTime + (duration - elapsed) / rate;

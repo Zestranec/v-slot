@@ -55,12 +55,19 @@
         "shadow": { "span": 704, "resolution": 1024, "compactBelow": 640, "strength": 0.86, "bias": -0.00016, "normalBias": 0.62, "rail": 0.57 }
       },
       "interaction": {
+        "pet": {
+          "strokePx": 16, "strokeMs": 210, "maxSpeed": 220, "flickMs": 177, "deadZonePx": 3,
+          "gapMs": 300, "lingerMs": 635, "riseMs": 195, "easeMs": 335, "followMs": 110,
+          "reachPx": 44, "stepPx": 29, "nose": [0, 8.6, 1.75], "pitch": 0.085,
+          "lid": 0.87, "roll": 1.85, "breathMs": 1536
+        },
         "gazeZ": 330, "gazeTop": 167, "gazeBias": 94, "gazeWidth": 1.36, "aim": 0.94, "focusMs": 1800,
         "teaseMs": 2400, "holdMs": 720, "swipePx": 54, "swipeMs": 480,
         "warningMs": 340, "windupMs": 235, "strikeMs": 165, "recoverMs": 590,
         "cooldownMs": 1350, "reachPx": 103, "stepPx": 56, "fang": [0, 10.8, -0.32]
       },
       "expression": {
+        "purr": { "gain": 0.54, "fadeInMs": 145, "fadeOutMs": 320 },
         "snarl": { "gain": 0.59 }, "snap": { "gain": 0.8 },
         "streak": {
           "laughAt": 3, "cackleAt": 5, "smirkMs": 1160, "snortMs": 675, "snortClipMs": 562,

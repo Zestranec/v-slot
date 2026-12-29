@@ -53,7 +53,10 @@ export class DragonDirector {
 
   constructor(private dragon: Dragon, private fire: FireBreath, voice?: DragonVoice) {
     this.reactions = new Reactions(dragon, voice);
-    dragon.interaction.cue = name => { void voice?.play(name, 1); };
+    dragon.interaction.cue = name => {
+      if (name === 'quiet') voice?.stop(scene3d.dragon.expression.purr.fadeOutMs);
+      else void voice?.play(name, 1);
+    };
     const on = gameEvents.on.bind(gameEvents);
     on('spinStart', ({ turbo, quick }) => {
       this.interruptIdle();

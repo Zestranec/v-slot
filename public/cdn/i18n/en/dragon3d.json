@@ -1,7 +1,9 @@
 {
   "game.title": "Dragon Hoard 3D",
-  "preview.touch": "TOUCH THE NOSE",
-  "preview.hold": "AND HOLD",
+  "preview.touch": "STROKE MY NOSE",
+  "preview.hold": "DRAG SLOWLY",
+  "preview.purr": "PURR-R-R…",
+  "preview.more": "MORE!",
   "preview.careful": "WATCH OUT",
   "preview.dodge": "LET GO!",
   "preview.loss": "LOSS {n}",

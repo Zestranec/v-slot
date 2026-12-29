@@ -1,6 +1,7 @@
 import { type Bone, type Group, Vector2, Vector3 } from 'three';
 import { config, scene3d } from '../config';
 import { clamp01, easeInOut } from '../gl/Timeline';
+import { Petting } from './Petting';
 import type { DragonLife } from './DragonLife';
 import type { Expression } from './Expression';
 
@@ -15,22 +16,41 @@ export type Gesture = 'hover' | 'down' | 'tap';
  * changes of direction close to the face count as teasing. */
 class Swipes {
   age = Infinity;
+  private sinceMove = 0;
   private start = new Vector2();
+  private last = new Vector2();
   private previous = new Vector2();
   private delta = new Vector2();
 
-  move(x: number, y: number): boolean {
-    if (this.age > I.swipeMs) {
+  update(ms: number): void {
+    this.age += ms;
+    this.sinceMove += ms;
+  }
+
+  move(x: number, y: number, pressed: boolean): boolean {
+    const limit = pressed ? I.pet.flickMs : I.swipeMs;
+    const step = this.delta.set(x, y).sub(this.last);
+    if (this.age > limit) {
       this.age = 0;
       this.start.set(x, y);
       this.previous.set(0, 0);
-      return false;
+    } else {
+      if (step.lengthSq() < 1) return false;
+      // Measure from the turning point, including when a quick sweep
+      // starts in the middle of a slower stroke.
+      const dx = this.last.x - this.start.x, dy = this.last.y - this.start.y;
+      if (step.x * dx + step.y * dy < 0) {
+        this.start.copy(this.last);
+        this.age = this.sinceMove;
+      }
     }
-    const v = this.delta.set(x, y).sub(this.start);
+    this.sinceMove = 0;
+    this.last.set(x, y);
+    const v = this.delta.copy(this.last).sub(this.start);
     if (v.lengthSq() < I.swipePx ** 2) return false;
     const turn = v.normalize().dot(this.previous) < -.5;
     this.previous.copy(v);
-    this.start.set(x, y);
+    this.start.copy(this.last);
     this.age = 0;
     return turn;
   }
@@ -44,6 +64,8 @@ export class Interaction {
   private lastHit = new Vector2();
   private point = new Vector3();
   private swipes = new Swipes();
+  readonly pet = new Petting();
+  private sounding = false;
   private focus = 0;
   private count = 0;
   private quiet = Infinity;
@@ -57,12 +79,12 @@ export class Interaction {
   private cant = 0;
   anger = 0;
   jaw?: number;
-  cue?: (name: 'snarl' | 'snap') => void;
+  cue?: (name: 'snarl' | 'snap' | 'purr' | 'quiet') => void;
 
   constructor(private head: Bone, private life: DragonLife, private face: Expression, private goal: Vector3) {}
 
   get biting(): boolean { return this.age < impact + I.recoverMs; }
-  get active(): boolean { return this.focus > 0 || this.biting || this.queued || this.anger > .01; }
+  get active(): boolean { return this.focus > 0 || this.biting || this.queued || this.anger > .01 || this.pet.warmth > 0; }
 
   private near(x: number, y: number): boolean {
     const p = this.point.set(0, 6, 1).applyMatrix4(this.head.matrixWorld);
@@ -85,13 +107,22 @@ export class Interaction {
     }
     const close = this.near(x, y);
     const touch = press && close && !this.biting && !this.queued;
-    this.life.wake(touch && !this.count);
-    if (touch && !this.count) this.face.reset(true);
-    if (!close) this.hold = 0;
-    if (touch || (!press && close && this.swipes.move(x, y))) this.tease();
+    const startled = touch && !this.count && this.pet.warmth < .2;
+    this.life.wake(startled);
+    if (startled) this.face.reset(true);
+    if (!close) {
+      this.hold = 0;
+      this.pet.lift();
+      return;
+    }
+    const turn = this.swipes.move(x, y, this.down);
+    if (turn) this.pet.interrupt();
+    if (touch || turn) this.tease();
+    if (touch && this.down) this.pet.begin(this.cursor);
   }
 
   release(): void {
+    this.pet.lift();
     this.down = false;
     this.hold = 0;
     this.swipes.age = Infinity;
@@ -99,6 +130,8 @@ export class Interaction {
 
   reset(): void {
     this.release();
+    this.pet.reset();
+    this.syncVoice();
     this.queued = false;
     this.focus = this.count = this.anger = this.stretch = 0;
     this.age = this.quiet = this.warning = Infinity;
@@ -106,11 +139,20 @@ export class Interaction {
     this.jaw = undefined;
   }
 
+  /** A continuing stroke keeps a single voice, even across reversals. */
+  private syncVoice(): void {
+    if (this.sounding === this.pet.purring) return;
+    this.sounding = this.pet.purring;
+    this.cue?.(this.sounding ? 'purr' : 'quiet');
+  }
+
   private tease(): void {
     if (this.queued || this.age < impact + I.recoverMs + I.cooldownMs) return;
     this.quiet = this.hold = 0;
     this.lastHit.copy(this.cursor);
     if (++this.count === 2) {
+      this.pet.interrupt();
+      this.syncVoice();
       this.warning = 0;
       this.cue?.('snarl');
     }
@@ -122,18 +164,21 @@ export class Interaction {
 
   update(ms: number, available: boolean): void {
     if (!available) { this.reset(); return; }
-    this.swipes.age += ms;
+    this.swipes.update(ms);
     this.warning += ms;
     this.quiet += ms;
     this.age += ms;
     this.focus -= ms;
     if (this.quiet > I.teaseMs) this.count = 0;
+    const contact = this.down && !this.queued && !this.biting && this.near(this.cursor.x, this.cursor.y);
     if (this.down) {
       this.life.wake();
       this.focus = I.focusMs;
-      this.hold = this.near(this.cursor.x, this.cursor.y) ? this.hold + ms : 0;
-      if (this.hold >= I.holdMs) this.tease();
     }
+    if (!contact) this.pet.lift();
+    if (contact && this.pet.sample(ms, this.cursor)) this.count = 0;
+    this.hold = contact && !this.pet.resting ? this.hold + ms : 0;
+    if (this.hold >= I.holdMs) this.tease();
     if (this.queued && this.warning >= I.warningMs) {
       this.age = 0;
       this.fromJaw = this.face.jaw;
@@ -144,6 +189,8 @@ export class Interaction {
     }
     const t = this.age;
     const angry = this.count >= 2 || t < impact;
+    this.pet.update(ms, this.cursor, contact, angry);
+    this.syncVoice();
     this.anger += ((angry ? 1 : 0) - this.anger) * -Math.expm1(-ms / (angry ? 105 : 230));
     if (!this.active) return;
 
@@ -161,6 +208,7 @@ export class Interaction {
     life.squeeze += .36 * tension + .42 * this.stretch;
     this.cant += (Math.tanh((x - cx) / 55) - this.cant) * -Math.expm1(-ms / L.followMs);
     life.tilt = life.tilt * (1 - tension) + tension * (1 - this.stretch) * this.cant;
+    this.pet.pose(life, this.cant, ms);
     // Protective blink on contact as the head recoils.
     const shield = ramp(t, impact - 58, impact + 8) * (1 - ramp(t, impact + 8, impact + 145));
     life.lid = Math.max(life.lid, shield);
@@ -173,10 +221,13 @@ export class Interaction {
   /** Move the shoulders under the aimed neck, then let arm IK pin both
    * wrists. Limit the step so a lure beyond reach really can be missed. */
   reach(body: Group): void {
-    if (!this.stretch) return;
-    const tip = this.head.localToWorld(this.point.fromArray(I.fang));
+    const bite = this.stretch > 0;
+    const weight = bite ? this.stretch : this.pet.warmth;
+    if (!weight) return;
+    const target = bite ? this.target : this.pet.nose;
+    const tip = this.head.localToWorld(this.point.fromArray(bite ? I.fang : I.pet.nose));
     const k = 1 - tip.z / d;
-    tip.set(cx + (this.target.x - cx) * k - tip.x, -cy - (this.target.y - cy) * k - tip.y, 0);
-    body.position.addScaledVector(tip.clampLength(0, I.stepPx), this.stretch);
+    tip.set(cx + (target.x - cx) * k - tip.x, -cy - (target.y - cy) * k - tip.y, 0);
+    body.position.addScaledVector(tip.clampLength(0, bite ? I.stepPx : I.pet.stepPx), weight);
   }
 }

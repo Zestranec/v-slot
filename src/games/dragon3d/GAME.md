@@ -112,7 +112,7 @@ Tune these behaviours in `config.json` under `scene3d.dragon.life`. The timing o
 |---|---|
 | idle | looks around, meets the player's gaze, blinks and exhales mist. First fire after 6 s, later displays every 12–18.5 s of available idle time |
 | quiet for 20 s | settles against the frame, lowers the wings and nearly closes the eyes for a few seconds |
-| pointer in idle | follows motion. A touch on the head makes it recoil and sniff. Repeated teasing provokes a warning and a snap |
+| pointer in idle | follows motion. A touch on the head makes it recoil and sniff. A gentle stroke makes it lean in and purr. Repeated teasing provokes a warning and a snap |
 | `spinStart` / `symbolLanding` | watches the reels / the landed egg, then every hatching egg |
 | `anticipationStart` | breathes on the teasing column until it lands; the column catches fire only when the flames reach it (`fire.reach` = share of a particle's life the flight takes) |
 | `reelsStopped` | saves the strongest line for the gaze. Starts a smirk or a laugh on a zero payout, depending on the run. Waits for any transformation and leaves a triggered nest to the feature show |
@@ -141,16 +141,19 @@ The jackpot uses the existing `celebration.max` threshold (175×). It has no sep
 - `art/jackpot.wav` is a 24 kHz mono mix of two original Sound cues (the incoming dragon and a cascade of coins) with the existing `roar.wav` and `spit.wav`. The same mute, unlock and interruption rules as V8 apply.
 - `tests/games/dragon3d-jackpot.test.ts` covers MAX and EPIC routing, tierless banners, the real skeleton at 10 and 60 fps, motion preferences, the cut under cover, the gold reveal and cancellation.
 
-### Playing with the dragon (V11)
+### Playing with the dragon (V11 and V12)
 
-Open `?game=dragon3d&lang=ru&debug=touch` in Vite for a close-up without the spin loop. The two hints on the rail change when the dragon growls. The same gestures work on the perch in the game.
+Open `?game=dragon3d&lang=ru&debug=touch` in Vite for a close-up without the spin loop. The rail shows gesture hints, then changes as the dragon purrs or growls. The same gestures work on the perch in the game.
 
 - Move across the canvas or drag a finger. The eyes move first and the neck follows. The top and bottom stops apply to the neck only. The first touch near the projected skull elicits a startled blink and sniff.
-- A second touch within 2.4 s draws a warning. A third provokes a bite. Holding on the face adds a provocation every 720 ms until a single snap. Lifting the finger after the warning stops the hold. Quick back-and-forth strokes count on reversal after at least 54 game pixels of travel. Small tremors and stationary hover are harmless.
+- **Petting (V12).** Press and drag slowly across the cheeks or the bridge of the nose. A stroke can even soothe a growl until the dragon commits to the bite. On a continuous stroke, the eyelids settle almost shut, the jaw relaxes and the shoulders roll the muzzle towards the finger. The claws stay planted. A resting hand after a successful stroke is safe until contact breaks or teasing resumes.
+- `creature/Petting.ts` samples the primary contact on the scene clock. Tune `scene3d.dragon.interaction.pet` for the distance, time, speed and noise allowance. The defaults require 16 game pixels over at least 210 ms. Short pauses between strokes share the same purr. A fast reversal starts a fresh gesture.
+- `art/purr.wav` is a 24 kHz mono edit of an original Sound effect. Two breaths form a 3.072 s loop with a crossfade at the seam. The mix brings up the midrange for small speakers. `DragonVoice` fades the loop in and out, shares mute and input unlock with the other cues and cancels pending decodes on interruption.
+- A second tap within 2.4 s draws a warning. A third provokes a bite. Holding still on the face without stroking adds a provocation every 720 ms until a single snap. Lifting the finger after the warning stops the hold. Quick back-and-forth strokes count on reversal after at least 54 game pixels of travel. Small tremors and stationary hover are harmless.
 - `creature/Interaction.ts` locks the point on the third provocation. Even a burst of taps leaves at least 340 ms for the warning. The jaw opens over 235 ms, then the dragon strikes over 165 ms. The shoulders bring the upper fangs towards the locked point before wrist IK. The step has limited reach and the player can dodge. The protective blink, recoil and cooldown follow the same scene clock.
 - Tune `scene3d.dragon.interaction` in `config.json`. The 24 kHz mono cues `art/snarl.wav` and `art/snap.wav` come from two original Sound effects. The snap layers a grunt beneath the clack, with the peak at jaw closure. Both share the existing voice, audio unlock and mute settings.
 - `gl/dragonPointer.ts` observes primary pointer events in game coordinates and leaves the controls, overlays and spin input alone. The director gives priority to the spin, feature, outcome and flight. This interaction never emits a game event or affects the result history.
-- `tests/games/dragon3d-interaction.test.ts` covers the projected bite and wrist contact at 10 and 60 fps, holds, cancellation, teasing, cooldown and spin interruption.
+- `tests/games/dragon3d-interaction.test.ts` checks the eyelid uniforms and snout tracking at 10, 30 and 60 fps, wrist contact, soothing a warning, switching to teasing, the projected bite, cooldown and interruption. `tests/games/dragon3d-expression.test.ts` covers Web Audio looping and fades.
 
 ### Fire breath
 

@@ -155,7 +155,7 @@ export function showPortrait(stage: Stage): void {
       }
       dragon.update(dt);
     }
-    if (hint) hint(dragon.interaction.anger > .25);
+    if (hint) hint(dragon.interaction.anger > .25, dragon.interaction.pet.purring);
     trackLight(dragon.group, claws || landing || touch);
     world.update(dt, fire.glow, dragon.downwash.wind);
   });
@@ -168,8 +168,8 @@ function touchRail(stage: Stage) {
   const left = new Label(style, ORDER.meter + 2).at(x + 69, y);
   const right = new Label(style, ORDER.meter + 2).at(x + w - 80, y);
   stage.main.add(left, right);
-  return (angry: boolean) => {
-    left.set(t(angry ? 'preview.careful' : 'preview.touch'));
-    right.set(t(angry ? 'preview.dodge' : 'preview.hold'));
+  return (angry: boolean, purring: boolean) => {
+    left.set(t(angry ? 'preview.careful' : purring ? 'preview.purr' : 'preview.touch'));
+    right.set(t(angry ? 'preview.dodge' : purring ? 'preview.more' : 'preview.hold'));
   };
 }
