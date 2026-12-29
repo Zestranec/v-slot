@@ -11,7 +11,7 @@ export const faceUniforms = /* glsl */ `
   vec2 margins(vec2 p, vec4 gaze, float side) {
     float arc = sqrt(max(0., 1. - p.x * p.x * 2.32));
     float squint = uExpression.y;
-    float brow = uExpression.x + .21 * side * uExpression.z;
+    float brow = uExpression.x + .37 * side * uExpression.z;
     // The upper lid tracks the iris. The lower lid rises from the cheek
     // when the eye tightens. They travel different distances to the seam.
     float upper = .366 + .085 * brow + .054 * gaze.y - .205 * squint;
@@ -37,7 +37,7 @@ export const shape = /* glsl */ `
     vec3 minor = vec3(0., .68164, .73169);
     vec3 delta = wing * alar * (vec3(.113, .014, .078) + .13 * nose + .45 * dot(nose,minor) * minor);
     vec3 eye = face - vec3(1.66, 2.62, 2.14);
-    float brow = uExpression.x + .21 * side * uExpression.z;
+    float brow = uExpression.x + .37 * side * uExpression.z;
     vec3 ridge = (eye - vec3(.24, .12, .91)) * vec3(1.15,.62,1.31);
     ridge.z += .27 * ridge.y;
     float arch = 1. - smoothstep(.25, 1.15, length(ridge));
@@ -55,7 +55,7 @@ export const shape = /* glsl */ `
     }
     float lip = smoothstep(.01,.17,face.z) * (1. - smoothstep(.28,1.07,face.z));
     lip *= smoothstep(.82,1.43,face.x) * smoothstep(.05,1.5,face.y) * (1. - smoothstep(4.5,6.6,face.y));
-    float curl = lip * uFlare.z * (1. + side * .38 * uExpression.z);
+    float curl = lip * uFlare.z * (1. + side * .71 * uExpression.z);
     delta += vec3(.054, -.21, uFaceShape.y) * curl;
     // Pull the corner of the mouth back over the hinge as it drops.
     delta.y -= .10 * lip * uFlare.w * (1. - smoothstep(1.4, 3.9, face.y));

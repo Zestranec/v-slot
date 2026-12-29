@@ -5,6 +5,7 @@ import type { Timeline } from '../gl/Timeline';
 import type { DragonVoice } from './DragonVoice';
 import type { Dragon } from './Dragon';
 import type { Pose } from './flight';
+import { Reactions, ResultStreak } from './Reactions';
 import { winLevel } from './Expression';
 import { railPass, type Route } from './railPass';
 import type { FireBreath } from './FireBreath';
@@ -35,7 +36,8 @@ export class DragonDirector {
   private time = 0;
   private prize = new Vector3(RX + AW / 2, -(RY + AH / 2), 90);
   private landingLevel = 0;
-  private chuckles = 0;
+  private streak = new ResultStreak();
+  readonly reactions: Reactions;
   private afterTransform = false;
   private teasing = false;
 
@@ -47,16 +49,16 @@ export class DragonDirector {
   get downwash() { return this.dragon.downwash; }
   get mist() { return this.dragon.mist.mesh; }
 
-  constructor(private dragon: Dragon, private fire: FireBreath, private voice?: DragonVoice) {
+  constructor(private dragon: Dragon, private fire: FireBreath, voice?: DragonVoice) {
+    this.reactions = new Reactions(dragon, voice);
     const on = gameEvents.on.bind(gameEvents);
     on('spinStart', ({ turbo, quick }) => {
       this.interruptIdle();
       this.spinning = true;
+      this.streak.begin();
       this.afterTransform = false;
-      this.voice?.stop();
-      dragon.cancelSpit();
+      this.reactions.stop();
       this.landingLevel = 0;
-      dragon.expression.reset();
       this.fast = turbo || quick;
       dragon.lookAt(new Vector3(RX + AW / 2, -(RY + AH * 0.6), 160));
       this.rest();
@@ -76,10 +78,10 @@ export class DragonDirector {
       else this.prize.set(RX + AW / 2, -(RY + AH / 2), 90);
       if (result.totalWin > 0 || result.feature || result.freeSpins) return;
       if (result.transform) this.afterTransform = true;
-      else this.laugh();
+      else this.loss();
     });
     on('transform', () => {
-      if (this.afterTransform) this.laugh();
+      if (this.afterTransform) this.loss();
       this.afterTransform = false;
     });
     on('symbolLanding', ({ reel, row }) => {
@@ -94,7 +96,9 @@ export class DragonDirector {
     on('anticipationEnd', () => dragon.stopBreath());
     on('win', ({ amount, totalBet, category }) => {
       const level = winLevel(category, amount / totalBet);
-      this.celebrate(level);
+      const count = this.streak.settle(true);
+      if (!count) return;
+      this.celebrate(level, count);
       if (category && !this.fast) this.landingLevel = level;
       this.rest();
     });
@@ -106,36 +110,37 @@ export class DragonDirector {
     on('featureStart', () => {
       this.feature = true;
       this.afterTransform = false;
-      this.voice?.stop();
-      dragon.cancelSpit();
+      this.reactions.stop();
       this.landingLevel = 0;
-      dragon.expression.reset();
       dragon.stopBreath();
       dragon.play('roar');
     });
     on('featureEnd', () => { this.feature = false; this.rest(); });
   }
 
-  /** A glance at the player followed by four uneven, diminishing chuckles. */
-  laugh(): void {
+  private loss(): void {
+    const count = this.streak.settle(false);
+    if (count) this.laugh(count);
+  }
+
+  laugh(count = scene3d.dragon.expression.streak.laughAt): void {
     this.interruptIdle();
-    const { rates } = scene3d.dragon.expression.laugh;
-    const rate = rates[this.chuckles++ % rates.length];
-    this.dragon.cancelSpit();
-    this.dragon.expression.laugh(rate);
-    void this.voice?.play('laugh', rate);
+    this.reactions.lose(count);
     this.gazeIn = scene3d.dragon.life.focusMs;
     this.rest();
   }
 
-  /** Also used by the face preview, without emitting a fake payout. */
-  celebrate(level: number): void {
+  celebrate(level: number, count = 1): void {
     this.interruptIdle();
-    this.dragon.expression.win(level, this.prize);
-    const { power } = scene3d.dragon.expression.spit;
-    this.dragon.spit(level, this.fast);
-    void this.voice?.play('spit', this.fast ? 1.26 : 1, power[level - 1]);
+    this.reactions.win(level, count, this.prize, this.fast);
     this.gazeIn = scene3d.dragon.life.focusMs;
+  }
+
+  /** The victory pass may be interrupted by a spin or a nest. */
+  stopShow(): void {
+    this.dragon.stopBreath(true);
+    this.reactions.stop();
+    this.landingLevel = 0;
   }
 
   // ── who steers: a new flight takes the dragon over from the running one ──
@@ -154,19 +159,22 @@ export class DragonDirector {
   steer(pose: Pose): void { this.dragon.fly(pose); }
 
   /** Fire on the wing. */
-  blow(target: () => Vector3, ms: number, size: number): void { this.dragon.breathe(target, ms, 1, { size, spread: 0.16 }); }
+  blow(target: () => Vector3, ms: number, size: number, life = scene3d.fire.life): void {
+    this.dragon.breathe(target, ms, 1, { size, spread: .16, life });
+  }
 
   /** Out of sight (deep in the lair). */
   set hidden(v: boolean) { this.dragon.group.visible = !v; }
 
   /** A scripted flight (config.json → scene3d.flights) from where the dragon is; `return` and `rise` end on the perch. */
-  async fly(name: Route, ms: number, time: Timeline): Promise<void> {
+  async fly(name: Route, ms: number, time: Timeline, recover = false): Promise<void> {
     const { dragon } = this;
     const path = scene3d.flights[name] as Pose[];
     const home = name === 'return' || name === 'rise';
     const leaves = name === 'takeoff' || name === 'hide' || name === 'dive';
     const load = leaves && !dragon.flying;
-    const keys = [...(leaves ? [dragon.at] : []), ...path, ...(home ? [dragon.perch] : [])];
+    const keys = recover ? [dragon.at, dragon.perch]
+      : [...(leaves ? [dragon.at] : []), ...path, ...(home ? [dragon.perch] : [])];
     const ticket = this.take(load);
     let switched = false;
     await time.run(ms, (p) => {
@@ -231,6 +239,7 @@ export class DragonDirector {
     const ms = (dt * 1000) / 60;
     this.time += ms / 1000;
     const busy = this.spinning || this.feature || this.dragon.flying;
+    this.reactions.update(ms);
     this.dragon.update(dt, busy);
     if (busy || this.dragon.breathing || this.dragon.roaring || this.dragon.expression.active) return;
     this.ambient = false;

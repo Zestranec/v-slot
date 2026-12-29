@@ -1,27 +1,33 @@
 import type { Scene } from 'three';
 import { Vector3 } from 'three';
 import { gameEvents } from '@/engine/headless';
-import { scene3d } from '../config';
+import { config, scene3d } from '../config';
 import { Timeline, clamp01, easeInOut } from '../gl/Timeline';
 import type { Stage } from '../gl/Stage';
 import type { DragonDirector } from './DragonDirector';
 import type { FireBreath } from './FireBreath';
-import { orbitPose } from './flight';
+import { flightPose, orbitPose, type Pose } from './flight';
+import { Inferno } from './Inferno';
 
-const V = scene3d.victory;
+const V = scene3d.victory, I = V.inferno;
+const path = [...I.path as Pose[], orbitPose(V, I.joinTurn)];
+const { reelOffsetX: x, reelAreaWidth: width, reelAreaHeight: height } = config;
+const bottom = config.reelOffsetY! + height;
 /** Fire of the main layer / of the win show (behind its words). */
 const FIRE_ORDER = { main: 60, show: 17 };
 
 /**
- * BIG … MAX win: the dragon leaves the frame and circles around the words —
- * behind them on the far side, in front of them on the near side — breathing
- * fire at every new tier, then flies home. For the circles it moves to the
- * top layer, where the words are depth-tested against it.
+ * A BIG+ win starts a roaring takeoff and a single pass over the board.
+ * Join the original victory orbit for the rest of the counter. Subsequent
+ * tiers get an aerial breath without restarting the board effect.
  */
 export class VictoryFlight {
-  private state: 'home' | 'takeoff' | 'circle' | 'return' = 'home';
+  private state: 'home' | 'takeoff' | 'pass' | 'circle' | 'return' = 'home';
   private ticket = -1;
   private turn = 0;
+  private pending = false;
+  private passAge = 0;
+  private inferno = new Inferno();
   /** 1 = above the screen, 0 = on the circle. */
   private high = 1;
   private fireDue = false;
@@ -29,7 +35,27 @@ export class VictoryFlight {
   private ahead = new Vector3();
 
   constructor(private director: DragonDirector, private fire: FireBreath, private stage: Stage) {
-    gameEvents.on('winTier', () => { this.fireDue = true; });
+    stage.over.add(this.inferno.mesh);
+    gameEvents.on('win', ({ category }) => { if (category) this.queue(); });
+    gameEvents.on('winTier', () => {
+      if (this.state === 'home') this.queue(); // standalone win counter preview
+      else if (this.state === 'circle' || this.state === 'pass') this.fireDue = true;
+    });
+    gameEvents.on('spinStart', () => this.cancel());
+    gameEvents.on('featureStart', () => this.cancel());
+  }
+
+  /** Also used by the dev preview. Static turbo banners have no onStage flag. */
+  queue(): void { this.pending = true; }
+
+  get active(): boolean { return this.pending || this.state !== 'home' || this.inferno.mesh.visible; }
+
+  cancel(): void {
+    this.pending = this.fireDue = false;
+    this.inferno.stop();
+    if (this.state === 'home' || !this.director.holds(this.ticket)) return;
+    this.director.stopShow();
+    this.home(true);
   }
 
   /** Compiles the dragon for the lights of the top layer, so that the first show does not hitch. */
@@ -44,22 +70,46 @@ export class VictoryFlight {
     const ms = (dt * 1000) / 60;
     this.time.update(dt);
     if (this.state !== 'home' && !this.director.holds(this.ticket)) this.land(); // the nest took the dragon over
-    if (on && (this.state === 'home' || this.state === 'return')) this.takeOff();
-    if (this.state === 'circle') this.circle(ms, on);
+    if ((this.pending || on) && (this.state === 'home' || this.state === 'return')) this.takeOff();
+    if (this.state === 'pass') this.pass(ms);
+    else if (this.state === 'circle') this.circle(ms, on);
+    this.inferno.update(ms, this.fire);
   }
 
   private takeOff(): void {
     if (this.director.busy) return;
     this.state = 'takeoff';
+    const torch = this.pending;
+    this.pending = false;
+    if (torch) this.director.reactions.roar();
     const climb = this.director.fly('takeoff', V.takeoffMs, this.time);
-    this.ticket = this.director.current;
+    const ticket = this.ticket = this.director.current;
     void climb.then(() => {
-      if (this.state !== 'takeoff' || !this.director.holds(this.ticket)) return;
-      this.state = 'circle';
-      this.turn = V.from;
-      this.high = 1;
+      if (this.state !== 'takeoff' || !this.director.holds(ticket)) return;
       this.layer(this.stage.over);
+      this.turn = torch ? I.joinTurn : V.from;
+      this.high = torch ? 0 : 1;
+      this.state = torch ? 'pass' : 'circle';
+      if (torch) {
+        this.passAge = 0;
+        this.inferno.start();
+        this.director.blow(() => this.ahead, I.sweepMs, I.width, I.life);
+      }
     });
+  }
+
+  /** Enter from above, drive the flame along the lower rail and bank
+   * into the far side of the old orbit. Lead the neck's aim damper. */
+  private pass(ms: number): void {
+    this.passAge += ms;
+    const t = clamp01(this.passAge / I.passMs);
+    const pose = flightPose(path, t);
+    pose[6] = -.21 * Math.sin(t * Math.PI) + V.bank * easeInOut(clamp01((t - .71) / .29));
+    this.director.steer(pose);
+    const d = scene3d.dragon;
+    const u = clamp01((this.passAge - d.jawMs + d.life.fireAimMs) / I.sweepMs);
+    this.ahead.set(x + width * u, -bottom + .06 * height * Math.sin(Math.PI * u), I.targetZ);
+    if (t >= 1) this.state = 'circle';
   }
 
   private circle(ms: number, on: boolean): void {
@@ -75,17 +125,23 @@ export class VictoryFlight {
       this.director.blow(() => this.ahead, V.fireMs, V.fireSize);
     }
     if (on || this.high < 1) return;
+    this.home();
+  }
+
+  private home(recover = false): void {
     this.layer(this.stage.main);
     this.state = 'return';
-    void this.director.fly('return', V.returnMs, this.time).then(() => {
-      if (this.state === 'return') this.state = 'home';
+    const flight = this.director.fly('return', recover ? I.recoverMs : V.returnMs, this.time, recover);
+    const ticket = this.ticket = this.director.current;
+    void flight.then(() => {
+      if (this.state === 'return' && this.ticket === ticket) this.state = 'home';
     });
-    this.ticket = this.director.current;
   }
 
   private land(): void {
     this.state = 'home';
-    this.fireDue = false;
+    this.fireDue = this.pending = false;
+    this.inferno.stop();
     this.layer(this.stage.main);
   }
 

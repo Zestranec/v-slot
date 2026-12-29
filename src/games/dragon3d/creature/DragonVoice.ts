@@ -2,9 +2,11 @@ import { soundSettings } from '@/engine/headless';
 import { scene3d } from '../config';
 import chuckle from '../art/chuckle.wav?url';
 import spit from '../art/spit.wav?url';
+import roar from '../art/roar.wav?url';
+import cackle from '../art/cackle.wav?url';
 
 const E = scene3d.dragon.expression;
-const clips = { laugh: chuckle, spit };
+const clips = { laugh: chuckle, spit, roar, cackle };
 type Cue = keyof typeof clips;
 
 /** A single voice for the adult. Decode off the critical loading path.
@@ -40,12 +42,13 @@ export class DragonVoice {
     if (!this.current) return;
     const { source, gain } = this.current;
     const now = gain.context.currentTime;
+    gain.gain.cancelScheduledValues?.(now);
     gain.gain.setTargetAtTime(0, now, .008);
     source.stop(now + .04);
     this.current = undefined;
   }
 
-  async play(cue: Cue, rate: number, strength = 1): Promise<void> {
+  async play(cue: Cue, rate: number, strength = 1, clipMs = Infinity): Promise<void> {
     this.stop();
     const ctx = this.context;
     if (!ctx || soundSettings.muted || document.hidden) return;
@@ -56,7 +59,8 @@ export class DragonVoice {
     if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
     if (ticket !== this.ticket || ctx.state !== 'running') return;
     const elapsed = (ctx.currentTime - start) * rate;
-    if (elapsed >= buffer.duration) return;
+    const duration = Math.min(buffer.duration, clipMs / 1000);
+    if (elapsed >= duration) return;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     source.buffer = buffer;
@@ -69,6 +73,12 @@ export class DragonVoice {
       if (this.current?.source === source) this.current = undefined;
     };
     this.current = { source, gain };
-    source.start(0, elapsed);
+    if (duration < buffer.duration) {
+      // The short snort ends in the pause after the second syllable.
+      const end = ctx.currentTime + (duration - elapsed) / rate;
+      gain.gain.setValueAtTime(gain.gain.value, Math.max(ctx.currentTime, end - .05));
+      gain.gain.linearRampToValueAtTime(0, end);
+    }
+    source.start(0, elapsed, duration - elapsed);
   }
 }

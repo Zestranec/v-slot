@@ -55,6 +55,16 @@
         "shadow": { "span": 704, "resolution": 1024, "compactBelow": 640, "strength": 0.86, "bias": -0.00016, "normalBias": 0.62, "rail": 0.57 }
       },
       "expression": {
+        "streak": {
+          "laughAt": 3, "cackleAt": 5, "smirkMs": 1160, "snortMs": 675, "snortClipMs": 562,
+          "repeatAt": 3, "echoGapMs": 125, "echoAim": [445, 147, 258]
+        },
+        "cackle": {
+          "durationMs": 2360, "gain": 0.79, "rates": [0.87, 0.92, 0.81],
+          "beats": [[62, 177, 402, 1], [514, 606, 732, 0.88], [770, 857, 973, 0.79],
+            [1014, 1106, 1230, 0.82], [1280, 1382, 1550, 0.75], [1614, 1750, 2050, 0.94]]
+        },
+        "roar": { "gain": 0.79, "durationMs": 1150, "headLift": 0.23 },
         "laugh": {
           "rates": [0.83, 0.9, 0.78], "durationMs": 1520, "gain": 0.52,
           "beats": [[65, 153, 270, 1], [302, 388, 516, 0.91], [542, 650, 797, 0.78], [835, 957, 1160, 0.56]],
@@ -108,6 +118,13 @@
       "baby": { "x": 0, "y": -30, "z": 6, "fromY": -40, "scale": 1.75, "head": 1.7 }
     },
     "victory": {
+      "inferno": {
+        "passMs": 1650, "sweepMs": 970, "recoverMs": 580, "life": 0.36, "width": 148, "targetZ": 62,
+        "spreadMs": 245, "burnMs": 1250, "coolMs": 630, "sparks": 6,
+        "path": [[-53,-196,35,5.1,0.66,0.64], [44,215,66,5.2,0.78,0.43],
+          [145,278,85,5.6,0.95,0.26], [266,269,87,5.5,1.08,0.24], [374,261,40,5.1,0.78,0.42]],
+        "joinTurn": 0.18
+      },
       "takeoffMs": 820, "enterMs": 600, "turnMs": 2600, "leaveMs": 750, "returnMs": 1900, "from": 0.8, "fireMs": 700, "fireSize": 80,
       "x": 270, "y": 530, "rx": 215, "ry": 225, "rz": 330, "scale": 4.2, "above": 900, "bank": 0.35
     },

@@ -19,7 +19,7 @@ import { railPreview } from './railPreview';
 import { World } from './world/World';
 
 const eyes = debugging('eyes');
-const emotions = !eyes && debugging('emotions');
+const emotions = !eyes && (debugging('emotions') || debugging('streaks'));
 const paws = debugging('paws');
 const landing = paws || debugging('landing');
 const flight = debugging('flight');

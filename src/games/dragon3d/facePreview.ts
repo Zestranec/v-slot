@@ -1,5 +1,5 @@
 import { type Bone, Vector3 } from 'three';
-import { t, WIN_TIERS } from '@/engine/headless';
+import { debugging, t, WIN_TIERS } from '@/engine/headless';
 import { config, scene3d } from './config';
 import type { Dragon } from './creature/Dragon';
 import type { DragonDirector } from './creature/DragonDirector';
@@ -52,7 +52,11 @@ export function expressionPreview(stage: Stage, dragon: Dragon, director: Dragon
   voice: DragonVoice, fire: FireBreath, view: { x: number; y: number; width: number; height: number }) {
   const { canvas, hud } = stage;
   const { x, y, width, height } = view;
-  const options = ['0×', '1×', E.noticeAt + '×', ...WIN_TIERS.map(tier => t('celebration.' + tier))];
+  const runs = debugging('streaks');
+  const losses = [1, 2, E.streak.laughAt, E.streak.cackleAt];
+  const options = runs
+    ? [...losses.map(n => t('preview.loss', { n })), ...[1, 2, E.streak.repeatAt].map(n => t('preview.win', { n }))]
+    : ['0×', '1×', E.noticeAt + '×', ...WIN_TIERS.map(tier => t('celebration.' + tier))];
   const step = (width - 32) / options.length;
   const cy = y + height - 19;
   const cx = (i: number) => x + 16 + (i + .5) * step;
@@ -75,7 +79,9 @@ export function expressionPreview(stage: Stage, dragon: Dragon, director: Dragon
     selected.at(cx(i), cy);
     labels.forEach((label, j) => { label.alpha = i === j ? 1 : .73; });
     selected.visible = true;
-    if (i === 0) director.laugh();
+    if (runs && i < losses.length) director.laugh(losses[i]);
+    else if (runs) director.celebrate(1, i - losses.length + 1);
+    else if (i === 0) director.laugh();
     else director.celebrate(i);
   };
   canvas.style.touchAction = 'none';
@@ -97,10 +103,11 @@ export function expressionPreview(stage: Stage, dragon: Dragon, director: Dragon
     age += dt * 1000 / 60;
     if (age >= 0 && !selected.visible) {
       select(index);
-    } else if (auto && age > (index ? E.holdMs[index - 1] : E.laugh.durationMs / Math.min(...E.laugh.rates)) + 950) {
+    } else if (auto && age > 950 && !dragon.expression.active && !dragon.breathing) {
       select((index + 1) % options.length);
     }
     fire.update(dt);
+    director.reactions.update(dt * 1000 / 60);
     dragon.lookAt(target);
     dragon.update(dt);
     return true;

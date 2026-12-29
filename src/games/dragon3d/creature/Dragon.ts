@@ -188,10 +188,10 @@ export class Dragon {
 
   /** A short detached tongue of fire above the pay lines. It never ignites
    * a tile or delivers a hit callback, and can be cut off by a new spin. */
-  spit(level: number, fast: boolean): void {
+  spit(level: number, fast: boolean, echo = false): void {
     const s = scene3d.dragon.expression.spit;
     const i = level - 1;
-    const [x, y, z] = s.aim;
+    const [x, y, z] = echo ? scene3d.dragon.expression.streak.echoAim : s.aim;
     const to = new Vector3(x, -y, z);
     this.breath = {
       spit: true, target: () => to, age: 0, power: s.power[i],
@@ -254,7 +254,7 @@ export class Dragon {
     this.grip.update(dt, !this.pose, life.squeeze, life.shift, this.rail);
     aimChain(this.chain, this.attention.head, this.aim);
     this.head.rotateY(L.headTilt * life.tilt + (b ? 0 : face.tilt));
-    if (!b && !this.roaring) this.head.rotateX(face.pitch);
+    if (!b && !this.roaring) this.head.rotateX(face.pitch + d.expression.roar.headLift * face.bellow);
 
     // Fly with the jaw mostly shut between breaths. Keep the roar and
     // the aimed jet free to open the full hinge.

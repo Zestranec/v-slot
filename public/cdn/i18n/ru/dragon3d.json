@@ -1,5 +1,10 @@
 {
   "game.title": "Dragon Hoard 3D",
+  "preview.loss": "ПРОИГРЫШ {n}",
+  "preview.win": "ПОБЕДА {n}",
+  "preview.replay": "ПОВТОРИТЬ ВЗЛЁТ",
+  "preview.pause": "ПАУЗА",
+  "preview.resume": "ДАЛЬШЕ",
   "symbol.wild": "Вайлд",
   "symbol.egg": "Яйцо дракона",
   "symbol.chest": "Сундук",

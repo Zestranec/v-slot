@@ -1,5 +1,10 @@
 {
   "game.title": "Dragon Hoard 3D",
+  "preview.loss": "LOSS {n}",
+  "preview.win": "WIN {n}",
+  "preview.replay": "REPLAY TAKEOFF",
+  "preview.pause": "PAUSE",
+  "preview.resume": "RESUME",
   "symbol.wild": "Wild",
   "symbol.egg": "Dragon Egg",
   "symbol.chest": "Treasure Chest",
