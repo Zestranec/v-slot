@@ -46,7 +46,9 @@ export class Hatchling extends Group {
     body.traverse((o) => {
       if (o.name.startsWith('head1')) this.head = o;
       const m = o as Mesh;
-      if (m.isMesh) m.material = skin = (m.material as MeshStandardMaterial).clone(); // without the big dragon's head lift
+      if (!m.isMesh) return;
+      m.material = skin = (m.material as MeshStandardMaterial).clone(); // without the big dragon's head lift
+      m.castShadow = m.receiveShadow = false; // keep the hatch show out of the perch shadow map
     });
     this.skin = skin!;
     this.baby.add(body);

@@ -23,6 +23,7 @@
     "cameraDistance": 1500,
     "maxResolution": 2,
     "slowFrameMs": 24,
+    "slowFrameBudget": 45, "maxFrameCost": 8,
     "worldFov": 60,
     "scenery": { "near": 30, "sway": [1.1, 0.5, 1.4] },
     "frame": { "y": 360, "z": 9, "light": 0.95 },
@@ -32,7 +33,14 @@
     "dragon": {
       "x": 200, "y": 222, "z": -20, "scale": 10.5, "yaw": 0.45, "pitch": -0.7,
       "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.52, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 25, "headLift": 340,
-      "rim": { "color": "#5f8cff", "power": 0.6, "sharp": 3.2, "from": [0.35, 0.9, 0.1] },
+      "rim": { "color": "#87acff", "power": 0.38, "sharp": 3.7, "from": [0.56, 0.79, -0.26] },
+      "light": {
+        "focus": [256, -155, 0], "sky": "#a7bdff", "ground": "#ff8e69", "fill": 0.52,
+        "key": { "color": "#ffe5ca", "power": 3.25, "from": [-360, 640, 750] },
+        "moon": { "color": "#8faeff", "power": 2.85, "from": [500, 570, -410] },
+        "lava": { "color": "#ff7034", "power": 0.9, "from": [240, -940, 145] },
+        "shadow": { "span": 704, "resolution": 1024, "compactBelow": 640, "strength": 0.86, "bias": -0.00016, "normalBias": 0.62, "rail": 0.57 }
+      },
       "life": {
         "breathMs": [3250, 4780], "inhale": 0.39, "chestLift": 5.5, "ribExpansion": 0.018,
         "headSize": 1.12, "headTilt": 0.095, "neckPitch": 0.044, "shiftPx": 9, "shiftMs": [4400, 7800],

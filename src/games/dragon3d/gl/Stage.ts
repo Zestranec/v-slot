@@ -29,7 +29,7 @@ export class Stage {
   private slow = 0;
   private last = 0;
 
-  constructor() {
+  constructor(private view = { width: W, height: H, maxResolution: scene3d.maxResolution }) {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.autoClear = false;
@@ -38,9 +38,9 @@ export class Stage {
     this.camera = new PerspectiveCamera((2 * Math.atan(H / 2 / d) * 180) / Math.PI, W / H, 100, d * 2.5);
     this.camera.position.set(W / 2, -H / 2, d);
     this.worldCamera = new PerspectiveCamera(scene3d.worldFov, W / H, 1, 900);
-    this.quality = Math.min(window.devicePixelRatio || 1, scene3d.maxResolution);
+    this.quality = Math.min(window.devicePixelRatio || 1, view.maxResolution);
     document.body.appendChild(this.canvas);
-    fitCanvas({ canvas: this.canvas }, W, H);
+    fitCanvas({ canvas: this.canvas }, view.width, view.height);
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -54,9 +54,11 @@ export class Stage {
       const ms = now - this.last;
       if (ms < FRAME_MS * 0.9) return; // 120 Hz screens: 60 fps is enough
       this.last = now;
+      // Resizing clears the canvas. Choose the size before drawing, so the
+      // new shadow target and the frame that consumes it change together.
+      this.adapt(ms);
       update(Math.min(ms / FRAME_MS, MAX_DT));
       this.render();
-      this.adapt(ms);
     });
   }
 
@@ -73,17 +75,21 @@ export class Stage {
 
   /** Slow phone: lower the resolution step by step instead of dropping frames. */
   private adapt(ms: number): void {
-    if (forced('quality') || document.hidden) return;
-    this.slow = ms > scene3d.slowFrameMs ? this.slow + 1 : Math.max(0, this.slow - 2);
-    if (this.slow < 45 || this.quality <= 1) return;
+    if (this.quality <= 1 || forced('quality') || document.hidden) return;
+    // Count missed frame budgets. A slow GPU should recover within a few
+    // frames, but a single shader compilation or tab switch must not downscale.
+    const cost = Math.min(scene3d.maxFrameCost, ms / scene3d.slowFrameMs);
+    this.slow = cost > 1 ? this.slow + cost : Math.max(0, this.slow - 2);
+    if (this.slow < scene3d.slowFrameBudget) return;
     this.slow = 0;
     this.quality = Math.max(1, this.quality - 0.5);
     this.resize();
   }
 
   private resize(): void {
-    const css = Math.min(window.innerWidth / W, window.innerHeight / H);
-    const k = Math.min(css * this.quality, scene3d.maxResolution);
-    this.renderer.setSize(Math.round(W * k), Math.round(H * k), false);
+    const { width, height, maxResolution } = this.view;
+    const css = Math.min(window.innerWidth / width, window.innerHeight / height);
+    const k = Math.min(css * this.quality, maxResolution);
+    this.renderer.setSize(Math.round(width * k), Math.round(height * k), false);
   }
 }

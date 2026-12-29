@@ -1,5 +1,7 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import { MeshStandardMaterial, Vector3 } from 'three';
+import {
+  type DirectionalLight, Group, type Matrix3, type Mesh, MeshStandardMaterial, Scene, ShaderLib, type SkinnedMesh, Vector3, type WebGLRenderer,
+} from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -9,6 +11,7 @@ const { DragonLife, Attention, blinkAt } = await import('../../src/games/dragon3
 const { Dragon } = await import('../../src/games/dragon3d/creature/Dragon');
 const { DragonDirector, cellCenter } = await import('../../src/games/dragon3d/creature/DragonDirector');
 const { FireBreath } = await import('../../src/games/dragon3d/creature/FireBreath');
+const { lightPerch } = await import('../../src/games/dragon3d/creature/dragonLight');
 const L = scene3d.dragon.life;
 
 afterAll(() => vi.unstubAllGlobals());
@@ -70,16 +73,60 @@ describe('Dragon 3D attention and breathing', () => {
   });
 });
 
+async function loadDragon() {
+  // The real quantized skin and animation tracks, with only image decoding skipped in Node.
+  const fs: { readFileSync(p: string): Uint8Array } = await import('node:' + 'fs');
+  const bytes = fs.readFileSync('public/games/dragon3d/dragon.glb');
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    .register(() => ({ name: 'testMaterial', loadMaterial: async () => new MeshStandardMaterial() }));
+  const model = await loader.parseAsync(new Uint8Array(bytes).buffer, '');
+  const fire = new FireBreath();
+  const dragon = new Dragon(model, fire);
+  return { dragon, model, fire };
+}
+
 describe('Dragon 3D production skeleton', () => {
+  it('aligns the moving reflection with the two corneas on the packed mesh', async () => {
+    const { dragon, model, fire } = await loadDragon();
+    const mesh = model.scene.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
+    const skin = mesh.material as MeshStandardMaterial;
+    const shader = { ...ShaderLib.standard, uniforms: {} } as Parameters<typeof skin.onBeforeCompile>[0];
+    skin.onBeforeCompile(shader, {} as WebGLRenderer);
+    const { uSculpt, uEyeToWorld, uFlame, uEyes } = shader.uniforms;
+    const basis: Matrix3 = uEyeToWorld.value;
+    const position = mesh.geometry.attributes.position;
+    const p = new Vector3();
+    const eyes = [-1, 1].map(side => {
+      const centre = new Vector3(2.24 * side, 2.83, 2.14);
+      let index = 0, distance = Infinity;
+      for (let i = 0; i < position.count; i++) {
+        const d = p.fromBufferAttribute(position, i).applyMatrix4(uSculpt.value).distanceTo(centre);
+        if (d < distance) { index = i; distance = d; }
+      }
+      expect(distance).toBeLessThan(.16);
+      return index;
+    });
+    const check = () => {
+      const world = eyes.map(i => mesh.localToWorld(mesh.getVertexPosition(i, new Vector3())));
+      const local = eyes.map(i => new Vector3().fromBufferAttribute(position, i).applyMatrix4(uSculpt.value));
+      const predicted = local[1].sub(local[0]).applyMatrix3(basis);
+      expect(predicted.distanceTo(world[1].sub(world[0]))).toBeLessThan(.05);
+    };
+    dragon.update(1);
+    check();
+    const initial = basis.clone();
+    dragon.lookAt(new Vector3(40, -280, 320));
+    fire.glow = .8;
+    for (let i = 0; i < 40; i++) dragon.update(1);
+    check();
+    expect(basis.equals(initial)).toBe(false);
+    expect(uFlame.value).toBeCloseTo(.8);
+    expect(uEyes.value.z).toBe(0);
+    expect(mesh.castShadow && mesh.receiveShadow).toBe(true);
+  });
+
   it('holds the frame through repeated breaths, interrupts idle fire, and leaves scripted fire alone', async () => {
-    // The real quantized skin and animation tracks, with only image decoding skipped in Node.
-    const fs: { readFileSync(p: string): Uint8Array } = await import('node:' + 'fs');
-    const bytes = fs.readFileSync('public/games/dragon3d/dragon.glb');
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-      .register(() => ({ name: 'testMaterial', loadMaterial: async () => new MeshStandardMaterial() }));
-    const model = await loader.parseAsync(new Uint8Array(bytes).buffer, '');
-    const fire = new FireBreath();
-    const dragon = new Dragon(model, fire);
+    const { dragon, model, fire } = await loadDragon();
     const director = new DragonDirector(dragon, fire);
     const head = model.scene.getObjectByName('head1_14')!;
     const paw = model.scene.getObjectByName('arm3R_50')!;
@@ -115,5 +162,50 @@ describe('Dragon 3D production skeleton', () => {
     for (let i = 0; i < 60; i++) tick();
     expect(dragon.mist.mesh.visible).toBe(false);
     expect(paw.getWorldPosition(new Vector3()).distanceTo(grip)).toBeGreaterThan(50);
+  });
+});
+
+describe('Dragon 3D shadow coverage', () => {
+  it.each([320, 1080])('keeps a single active shadow camera for a %i px canvas', width => {
+    const main = new Scene(), over = new Scene(), body = new Group();
+    const renderer = { domElement: { width }, shadowMap: {} } as WebGLRenderer;
+    const follow = lightPerch(main, renderer, over);
+    const sun = main.children.find(o => o.castShadow) as DirectionalLight;
+    const show = over.children.find(o => o.castShadow) as DirectionalLight;
+    const lip = main.children.find(o => o.receiveShadow) as Mesh;
+    const { x, y, z, light, grip } = scene3d.dragon;
+    const { resolution, compactBelow } = light.shadow;
+    expect(renderer.shadowMap.enabled).toBe(true);
+    expect(sun.shadow.mapSize.x).toBe(width < compactBelow ? resolution / 2 : resolution);
+    main.add(body);
+    body.position.set(x, -y, z);
+    follow(body);
+    main.updateMatrixWorld(true);
+    sun.shadow.updateMatrices(sun);
+    for (const [px, py, pz] of grip.paws) {
+      expect(sun.shadow.getFrustum().containsPoint(new Vector3(px, -py, pz))).toBe(true);
+    }
+    expect(lip.visible && sun.shadow.autoUpdate).toBe(true);
+    expect(show.shadow.autoUpdate).toBe(false);
+    const setSize = vi.fn();
+    sun.shadow.map = { setSize } as unknown as NonNullable<typeof sun.shadow.map>;
+    renderer.domElement.width = width < compactBelow ? 1080 : 320;
+    follow(body);
+    follow(body);
+    const resized = renderer.domElement.width < compactBelow ? resolution / 2 : resolution;
+    expect(sun.shadow.mapSize.x).toBe(resized);
+    expect(setSize).toHaveBeenCalledTimes(1);
+    expect(setSize).toHaveBeenCalledWith(resized, resized);
+    over.add(body);
+    body.position.set(260, -600, 800);
+    follow(body);
+    over.updateMatrixWorld(true);
+    show.shadow.updateMatrices(show);
+    expect(show.shadow.getFrustum().containsPoint(body.position)).toBe(true);
+    expect(show.shadow.autoUpdate).toBe(true);
+    expect(lip.visible || sun.shadow.autoUpdate).toBe(false);
+    body.visible = false;
+    follow(body);
+    expect(show.shadow.autoUpdate || sun.shadow.autoUpdate).toBe(false);
   });
 });

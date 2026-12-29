@@ -1,4 +1,4 @@
-import type { StandaloneGame } from '@/engine/headless';
+import { debugging, type StandaloneGame } from '@/engine/headless';
 import { config } from './config';
 import { loadAssets } from './assets';
 import { Stage } from './gl/Stage';
@@ -8,9 +8,11 @@ import { DragonGame } from './DragonGame';
 const dragon: StandaloneGame = {
   config,
   async launch(onProgress) {
-    const stage = new Stage();
+    const preview = import.meta.env.DEV && debugging('dragon') ? await import('./portrait') : null;
+    const stage = new Stage(preview?.crop);
     await loadAssets(Math.min(4, stage.renderer.capabilities.getMaxAnisotropy()), onProgress);
-    new DragonGame(stage).start();
+    if (preview) preview.showPortrait(stage);
+    else new DragonGame(stage).start();
   },
 };
 

@@ -8,7 +8,6 @@ Only one half is built; model/head.mjs mirrors it onto the skeleton. Then run `n
 """
 import json
 import os
-import pickle
 import sys
 
 import bpy  # first: it brings bmesh
@@ -22,18 +21,23 @@ import shape  # noqa: E402
 from paint import paint  # noqa: E402
 
 OUT = sys.argv[1]
-VOXEL = float(os.environ.get('VOXEL', 0.04))
+VOXEL = float(os.environ.get('VOXEL', 0.032))
 SIZE = 1024  # px of one part; the two stand side by side
-FACES = {'head': 6200, 'jaw': 2600}
+FACES = {'head': 12800, 'jaw': 5900}
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-scene = bpy.context.scene
-scene.render.engine = 'CYCLES'
-scene.cycles.device = 'CPU'
-scene.render.bake.margin = 8
-scene.render.bake.use_selected_to_active = True
-scene.render.bake.cage_extrusion = 0.09
-scene.render.bake.max_ray_distance = 0.22
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = 'CYCLES'
+    scene.cycles.device = 'CPU'
+    scene.render.bake.margin = 8
+    scene.render.bake.use_selected_to_active = True
+    scene.render.bake.cage_extrusion = 0.09
+    scene.render.bake.max_ray_distance = 0.22
+    return scene
+
+
+scene = reset_scene()
 
 
 def make(name, points, faces):
@@ -125,13 +129,20 @@ def build(name, sculpt):
     points, faces = points * clay.voxel + clay.low, faces[:, ::-1]
     low = light_mesh(name, points, faces)
     color, glow, rough, push = paint(name, points)
-    high = make(name, points, faces)
-    high = make(name + '-high', points + normals(high) * push[:, None], faces)
+    # The smooth reference overlaps every valley. Keep it out of the AO pass.
+    base = make(name, points, faces)
+    displaced = points + normals(base) * push[:, None]
+    bpy.data.objects.remove(base, do_unlink=True)
+    high = make(name + '-high', displaced, faces)
     for key, values in (('paint', color), ('shine', glow), ('matt', np.repeat(rough[:, None], 3, 1))):
         attribute(high, key, values)
     print(name, len(faces), '→', len(low.data.polygons))
-    dark = 0.5 + 0.5 * bake(low, high, 'ao') ** 1.2
-    maps['color'] = bake(low, high, 'paint') * dark
+    occlusion = bake(low, high, 'ao')
+    pigment = bake(low, high, 'paint')
+    # sRGB pigments. Preserve light transmission at ivory tips in the dark mouth.
+    bone = np.clip((pigment[:, :, 1:2] - .44) * 2.8, 0, 1)
+    dark = 1 - (.51 - .29 * bone) * (1 - occlusion)
+    maps['color'] = pigment * dark
     maps['glow'] = bake(low, high, 'shine')
     maps['rough'] = bake(low, high, 'matt')
     maps['normal'] = bake(low, high, None)
@@ -145,15 +156,10 @@ def build(name, sculpt):
         'uv': [round(float(c), 5) for f in m.polygons for i in f.loop_indices for c in (uv[i].uv[0], 1 - uv[i].uv[1])],  # per corner
     }
 
-if os.fork() == 0:  # both parts at the same time
-    with open(OUT + '/.jaw.tmp', 'wb') as f:
-        pickle.dump(build('jaw', shape.jaw), f)
-    os._exit(0)
+# Forking after Cycles has created worker threads is unsafe on macOS.
 head = build('head', shape.head)
-assert os.wait()[1] == 0
-with open(OUT + '/.jaw.tmp', 'rb') as f:
-    jaw = pickle.load(f)
-os.remove(OUT + '/.jaw.tmp')
+scene = reset_scene()
+jaw = build('jaw', shape.jaw)
 parts = {'head': head[1], 'jaw': jaw[1]}
 for key in head[0]:
     picture = (np.clip(np.concatenate([head[0][key], jaw[0][key]], 1), 0, 1) * 255).astype(np.uint8)

@@ -10,6 +10,7 @@ import { buildEnvironment } from './gl/materials';
 import type { Stage } from './gl/Stage';
 import { Taps } from './gl/Taps';
 import { World } from './world/World';
+import { lightPerch } from './creature/dragonLight';
 import { Dragon } from './creature/Dragon';
 import { VictoryFlight } from './creature/VictoryFlight';
 import { DragonDirector } from './creature/DragonDirector';
@@ -40,6 +41,7 @@ export class DragonGame {
   private wallet = new Wallet(config);
   private taps: Taps;
   private world: World;
+  private trackLight: ReturnType<typeof lightPerch>;
   private reels = new Reels3D();
   private fire = new FireBreath();
   private director: DragonDirector;
@@ -100,6 +102,7 @@ export class DragonGame {
       () => this.input.buttonHeld, on => this.updateBetControls(on));
     this.pipeline = this.buildPipeline();
     this.taps.onAnyPress.push((x, y) => this.director.notice(x, y));
+    this.trackLight = lightPerch(stage.main, stage.renderer, stage.over);
     this.buildScene();
   }
 
@@ -149,16 +152,12 @@ export class DragonGame {
     };
     this.field.add(this.frame.group, this.reels.group);
     main.add(
-      new AmbientLight(0x8877aa, 0.55),
-      ...light(0xffe2c0, 1.9, 60, 40, 900), // key: warm, from the player's left shoulder
-      ...light(0x7f9dff, 2.2, 620, -500, -350), // rim: the moon behind the dragon
-      ...light(0xff5a18, 1.5, 270, 1500, 200), // bounce: lava below
       this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.director.mist, this.heatBar.group, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
     );
     hud.add(new AmbientLight(0xffffff, 0.5), ...light(0xfff0d8, 2.4, 100, 200, 900), this.controls.group);
     dim.add(this.winBox.shade);
     over.add(
-      new AmbientLight(0xffffff, 1), ...light(0xffffff, 2.5, 100, 0, 900), this.lineInfo.group, this.winBox.group,
+      new AmbientLight(0xffffff, 1), this.lineInfo.group, this.winBox.group,
       this.text.group, this.buyDialog.group, this.celebration.group,
     );
   }
@@ -171,6 +170,7 @@ export class DragonGame {
       this.fire.update(dt);
       this.victory.update(dt, winBox.onStage || this.celebration.onStage);
       this.director.update(dt);
+      this.trackLight(this.director.body);
       this.show.update(dt);
       this.hatch.update(dt);
       this.breath.update(dt);

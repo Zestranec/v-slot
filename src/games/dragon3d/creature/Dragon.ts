@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, Group, LoopOnce, type AnimationAction, type AnimationClip, type Bone, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
+  AnimationMixer, DoubleSide, Group, LoopOnce, type AnimationAction, type AnimationClip, type Bone, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
   Vector3,
 } from 'three';
 import { config, scene3d } from '../config';
@@ -70,14 +70,16 @@ export class Dragon {
       const m = o as Mesh;
       if (!m.isMesh) return;
       m.frustumCulled = false;
+      m.castShadow = m.receiveShadow = true;
       body = m as SkinnedMesh;
     });
     this.skin = body!.material as MeshStandardMaterial;
+    this.skin.shadowSide = DoubleSide;
     this.lift = liftHead(body!, new Map(this.chain.map(({ bone: b }, i) => [b, [0.3, 0.7, 1][i]])));
     moonRim(this.skin);
     this.face = new DragonFace(body!, this.head);
     this.rig = new Perch(bone, this.head, this.jaw, this.chain.slice(0, 2).map(b => b.bone));
-    this.skin.envMapIntensity = 0.55;
+    this.skin.envMapIntensity = 0.36;
     this.group.add(gltf.scene);
     this.grip = new PawGrip(gltf.scene);
     this.group.scale.setScalar(d.scale);
@@ -204,7 +206,7 @@ export class Dragon {
     this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 0.22);
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);
-    this.face.update(this.attention.eyes, life, Math.min(1, this.aim / d.gaze));
+    this.face.update(this.attention.eyes, life, Math.min(1, this.aim / d.gaze), this.fire.glow);
     this.mist.update(ms, this.face, this.lift.value, perched && !b ? life.exhale : 0);
 
     if (b?.onHit && b.age > d.jawMs + b.shape.life * 1000 * scene3d.fire.reach) {

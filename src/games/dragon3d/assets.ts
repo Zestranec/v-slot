@@ -1,4 +1,4 @@
-import { type AnimationClip, CanvasTexture, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
+import { type AnimationClip, CanvasTexture, type Mesh, type MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { assetUrl, cellSymbol, cellValue, trackProgress } from '@/engine/headless';
@@ -48,6 +48,12 @@ export async function loadAssets(anisotropy: number, onProgress: (value: number)
     load('symbols/_cell.jpg').then((t) => { cell = t; }),
     ...(Object.keys(ART) as (keyof typeof ART)[]).map(loadArt),
   ]);
+  // Scales turn nearly edge-on on the flanks, horn ridges and brow.
+  gltf.scene.traverse(o => {
+    if (!(o as Mesh).isMesh) return;
+    const skin = (o as Mesh).material as MeshStandardMaterial;
+    for (const map of [skin.map, skin.normalMap, skin.roughnessMap]) if (map) map.anisotropy = anisotropy;
+  });
   model = gltf;
 }
 

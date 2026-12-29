@@ -24,7 +24,7 @@ The three.js version of `dragon` (the Pixi original, which stays a separate game
 | `math/`, `strips.json`, `tools/build-reels.mjs`, `tools/simulate.ts` | Math (pure) |
 | `tools/relief.py` | Blender: bakes scales and fold shadows for the dragon's skin → `art/dragon-relief.webp` |
 | `tools/head/` | Blender: sculpts the head → `art/dragon-head.*` |
-| `tools/prepare-model.mjs` | `npm run dragon3d:model`: `art/dragon-model.glb` → `public/games/dragon3d/dragon.glb` (four legs, five fingers, 2D-style head and neck, repaint, glow map, meshopt, WebP) |
+| `tools/prepare-model.mjs` | `npm run dragon3d:model`: `art/dragon-model.glb` → `public/games/dragon3d/dragon.glb` (four legs, five fingers, sculpted head and throat, repaint, glow map, meshopt, WebP) |
 | `tools/art/` | `npm run dragon3d:art`: `art/source.png` of `dragon` → `public/games/dragon3d/art/`: `scene.jpg` + `depth.png` (`scene.py`; hidden parts filled by `fill.py`), `frame.webp` + `spin.webp` (`cutouts.py`) |
 | `tools/art/atlas.py` | Part of `npm run dragon3d:art`: the painted sheets `art/atlas/{symbols,letters,controls}.png` (transparent, one sprite per grid cell) → `symbols/<id>.webp`, `symbols/_cell.jpg`, `ui/*.webp` (button bases, icons, coin, dialog buttons). Repaint a sprite: replace it in its sheet, same cell, run the script; a new egg shape needs new `EGG` / `ART` numbers in `creature/eggShell.ts` |
 
@@ -37,7 +37,15 @@ Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer 
 
 **Four legs.** The original is a wyvern that walks on its wings. `tools/model/` rebuilds it on every `npm run dragon3d:model`: `four-legs.mjs` keeps the arm as a front leg (own clips in idle / roar, tucked in flight: `TUCK`) and gives a copy of it with the membrane to the wings, on a copy of the shoulder bones (`fly.*`) higher on the back (`WING_AT`); `calm.mjs` damps the rocking of the trunk in idle and roar (a dragon hanging by its paws moves neck and head); `wing-pose.mjs` holds both wings open in idle, beats them in the roar and keeps the authored beat in `fly`. An optional argument of the script = another output file, for trying things out.
 
-**Head of the 2D dragon** (`src/games/dragon/art/source.png` is the reference), sculpted by script in Blender: `tools/head/`. `clay.py` = distance fields that melt into each other, `shape.py` = the forms (skull and jaw profiles, `HORNS`, `BROW`, `SPIKES`, `TEETH`, eye, nostril; x = outwards, u = to the nose, v = up), `paint.py` = scales and colours, `build.py` = dense sculpt → light mesh with baked colour, glow, normal and roughness maps (`art/dragon-head.*`, setup in its header, ≈1.5 min; `VOXEL=0.07` = quick try). `tools/model/head.mjs` cuts the original head off, thickens the neck (`GIRTH`), adds the glowing throat plates (`THROAT`) and puts skull and jaw on the bones `head1` and `ago1` (`FRAMES` = place, angle, size). After a change: `build.py`, then `npm run dragon3d:model`.
+### Head, materials and lighting
+
+The sculpt keeps the silhouette of the 2D dragon in `src/games/dragon/art/source.png`. To rebuild it, use the Python environment and command at the top of `tools/head/build.py`, followed by `npm run dragon3d:model`. The shipped GLB contains the maps, so clients need no Blender installation or extra requests.
+
+- `tools/head/shape.py` combines the skull, jaw, brow, folds, curved teeth and tongue with the distance fields in `clay.py`. Local x points outward, u towards the nose and v up.
+- `tools/head/paint.py` grows smaller scales by the eyes and larger shields towards the neck. Displacement and wear vary across each scale. Keratin, enamel and wet tissue have different roughness. `build.py` bakes the dense sculpt onto the game mesh, including occlusion in creases, and writes `art/dragon-head.*`.
+- `tools/model/head.mjs` fits the neck and places the sculpt on `head1` and `ago1` using `FRAMES`. Each throat plate takes its skin weights from the triangle underneath it in `tools/model/parts.mjs`.
+- `creature/DragonFace.ts` shades the iris and pupil in sculpt coordinates and the curved corneal reflection in world space. Keep the main camera axis aligned. `creature/dragonLight.ts` uses `scene3d.dragon.light` for the sky, key, moon, lava bounce and shadow settings. The shadow camera follows the body. Only the current layer updates its shadow map. The rail receives the claw shadows between the fill and text passes.
+- In the Vite dev server, open `?game=dragon3d&debug=dragon` to inspect the head at full width. Tap the face to get eye contact. Wait six seconds for the first idle flame. This view uses the same model, lighting and animation as the game and launches without the spin loop.
 
 **Fingers.** `fingers.mjs` gives every paw a thumb and a little finger on bones of their own (no clip moves them). `DRAGON_RAW=1 node …/prepare-model.mjs out.glb` writes an uncompressed model for a viewer.
 
@@ -67,7 +75,7 @@ Tune these behaviours in `config.json` under `scene3d.dragon.life`. The timing o
 | new WILD in the nest | sets the cell on fire |
 
 ## Performance
-Instanced coins / fire, GPU-only particle motion, an invisible depth card stops the background shaders behind the reels, resolution ≤ 2× and lowered in steps when frames take longer than `scene3d.slowFrameMs` (`?force=quality` in dev keeps it).
+Instanced coins / fire, GPU-only particle motion, an invisible depth card stops the background shaders behind the reels, resolution ≤ 2× and lowered in steps when frames take longer than `scene3d.slowFrameMs` (`?force=quality` in dev keeps it). Sustained slow frames use the budget faster. A single stall is capped at `maxFrameCost`. Below `dragon.light.shadow.compactBelow` drawing-buffer pixels, both dimensions of the perch shadow map are halved.
 
 ## Loading
 The engine loading screen (`index.html` + `engine/ui/loadingScreen.ts`) shows the egg (`manifest.loadingArt`) filling with colour; `assets.ts` reports the progress, shares of the bar in `scene3d.loadWeights`.
