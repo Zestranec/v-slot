@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import raw from '../../src/games/dragon3d/config.json';
 import { flightPose, orbitPose, type Pose } from '../../src/games/dragon3d/creature/flight';
 import { Timeline } from '../../src/games/dragon3d/gl/Timeline';
+
+vi.stubGlobal('window', { location: { search: '' } });
+const { FlightDynamics, strokeTime } = await import('../../src/games/dragon3d/creature/FlightDynamics');
+afterAll(() => vi.unstubAllGlobals());
 
 describe('Dragon 3D flights', () => {
   it.each(Object.entries(raw.scene3d.flights))('%s: complete poses, starts and ends on its keys', (_name, path) => {
@@ -61,5 +65,75 @@ describe('Timeline', () => {
     await new Promise(r => setTimeout(r));
     time.update(1);
     await chain;
+  });
+});
+
+describe('Flight dynamics', () => {
+  const level: Pose = [270, 240, 0, 4, 0, 0];
+
+  it('lengthens the power stroke and keeps the animation clock increasing through loop boundaries', () => {
+    expect(strokeTime(.33)).toBeLessThan(.25);
+    expect(strokeTime(.4)).toBeGreaterThan(.25);
+    for (let i = 0; i < 500; i++) {
+      const t = i / 100;
+      expect(strokeTime(t + .01)).toBeGreaterThan(strokeTime(t));
+      expect(strokeTime(t + 1) - strokeTime(t)).toBeCloseTo(1, 9);
+    }
+  });
+
+  it('beats faster in a climb and spreads the wings at speed', () => {
+    const hover = new FlightDynamics(), climb = new FlightDynamics(), dive = new FlightDynamics();
+    for (let i = 0; i <= 90; i++) {
+      hover.advance(level, 1 / 60);
+      climb.advance([270, 240 - i * 14, 0, 4, 0, -.5], 1 / 60);
+      dive.advance([270, 240 + i * 14, 0, 4, 0, .5], 1 / 60);
+    }
+    expect(climb.angle).toBeGreaterThan(hover.angle);
+    expect(dive.angle).toBeLessThan(hover.angle);
+    expect(climb.glide).toBeLessThan(.05);
+    expect(dive.glide).toBeGreaterThan(.65);
+  });
+
+  it('passes a turn from the base to the tip with progressive delay', () => {
+    const left = new FlightDynamics(), right = new FlightDynamics();
+    const seen = left.tail.map(() => -1);
+    for (let i = 0; i < 90; i++) {
+      const yaw = i * .04;
+      left.advance([0, 0, 0, 4, -yaw, 0], 1 / 60);
+      right.advance([0, 0, 0, 4, yaw, 0], 1 / 60);
+      left.tail.forEach(({ lateral }, j) => {
+        if (seen[j] < 0 && right.tail[j].lateral.value - lateral.value > .36) seen[j] = i;
+      });
+    }
+    expect(seen).toHaveLength(7);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThan(seen[i - 1]);
+    expect(seen[6] - seen[0]).toBeGreaterThan(16);
+    expect(left.roll).toBeGreaterThan(0);
+    expect(right.roll).toBeLessThan(0);
+  });
+
+  it('handles wrapped headings and ignores a cut between distant paths', () => {
+    const m = new FlightDynamics();
+    m.advance([0, 0, 0, 4, 3.13, 0], .01);
+    m.advance([0, 0, 0, 4, -3.13, 0], .01);
+    expect(m.steering).toBeGreaterThan(0);
+    const previous = m.steering;
+    m.advance([760, 130, -1100, 5, -1.3, -.1], .1);
+    expect(m.steering).toBeLessThan(previous);
+    expect(m.glide).toBe(0);
+  });
+
+  it('keeps phase, body motion and the tail consistent from 10 to 120 fps', () => {
+    const simulate = (fps: number) => {
+      const m = new FlightDynamics();
+      m.advance(level, 1 / 60);
+      for (let i = 1; i <= fps * 3; i++) {
+        const t = i / fps;
+        m.advance([270, 240 - 75 * t, 80 * t, 4, t * 1.6, -.04 * t], 1 / fps);
+      }
+      return [m.angle, m.roll, m.height, m.pitch, ...m.tail.map(s => s.vertical.value)];
+    };
+    const reference = simulate(120);
+    for (const fps of [10, 30, 60]) simulate(fps).forEach((value, i) => expect(value).toBeCloseTo(reference[i], 4));
   });
 });

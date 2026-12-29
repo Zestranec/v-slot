@@ -74,7 +74,7 @@ export function lightPerch(main: Scene, renderer: WebGLRenderer, over?: Scene) {
   }
   const { x, y, z } = scene3d.dragon;
   const offset = new Vector3().fromArray(light.focus).sub(new Vector3(x, -y, z));
-  return (body: Group) => {
+  return (body: Group, railVisible = true) => {
     // Stage can change the drawing buffer after launch on slower phones.
     const { resolution, compactBelow } = light.shadow;
     const size = renderer.domElement.width < compactBelow ? resolution / 2 : resolution;
@@ -83,7 +83,8 @@ export function lightPerch(main: Scene, renderer: WebGLRenderer, over?: Scene) {
       key.shadow.map?.setSize(size, size);
     }
     const onStage = body.visible && body.parent === main;
-    key.shadow.autoUpdate = shadow.visible = onStage;
+    key.shadow.autoUpdate = onStage;
+    shadow.visible = onStage && railVisible;
     if (orbit) orbit.shadow.autoUpdate = body.visible && body.parent === over;
     // Translate source and target equally. Light direction on the rest of
     // the field stays fixed even during the dive and the rush at the camera.

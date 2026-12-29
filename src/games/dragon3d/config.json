@@ -33,6 +33,11 @@
     "dragon": {
       "x": 200, "y": 222, "z": -20, "scale": 10.5, "yaw": 0.45, "pitch": -0.7,
       "gaze": 0.65, "mouth": [0, 5.85, -1.83], "jawAngle": 0.52, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 25, "headLift": 340,
+      "flight": {
+        "beatMs": 1440, "climbGain": 0.32, "glide": 0.76,
+        "sweep": 0.26, "flex": 0.21, "heave": 3.8, "bank": 0.32,
+        "tailLagMs": 86, "tailSway": 0.43, "tailTurn": 0.92
+      },
       "wings": { "opacity": 0.53, "transmission": 0.34, "veins": 0.74 },
       "scales": { "face": 1.44, "neck": 0.0095, "relief": 1.17, "coat": 0.56, "shine": 0.218, "reflections": 0.54 },
       "rim": { "color": "#87acff", "power": 0.38, "sharp": 3.7, "from": [0.56, 0.79, -0.26] },

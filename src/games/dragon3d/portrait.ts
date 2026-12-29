@@ -12,12 +12,14 @@ import { HeatBar } from './ui/HeatBar';
 import { ReelFrame } from './reels/ReelFrame';
 import { World } from './world/World';
 
-const wings = debugging('wings');
+const flight = debugging('flight');
+const wings = flight || debugging('wings');
 const claws = !wings && debugging('claws');
 const compare = !wings && !claws && debugging('scales');
 const breathe = !wings && !claws && !compare && debugging('fire');
 
 function framing() {
+  if (flight) return { x: 0, y: -20, width: 540, height: 364, maxResolution: 4 };
   if (wings) return { x: 0, y: 0, width: 540, height: 306, maxResolution: 4 };
   if (claws) return { x: 146, y: 136, width: 230, height: 129, maxResolution: 6 };
   if (compare) return { x: 130, y: 8, width: 274, height: 154, maxResolution: 6 };
@@ -36,7 +38,7 @@ export function showPortrait(stage: Stage): void {
   for (const camera of [stage.camera, stage.worldCamera]) camera.setViewOffset(width, height, x, y, w, h);
   // Frame the flight against the upper valley, clear of the depth mask
   // normally hidden by the reels. Keep the aspect of the moon.
-  if (wings) stage.worldCamera.setViewOffset(width, height, 104, 0, w * .68, h * .68);
+  if (wings && !flight) stage.worldCamera.setViewOffset(width, height, 104, 0, w * .68, h * .68);
   const fire = new FireBreath();
   const model = dragonModel();
   const mesh = model.scene.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
@@ -51,6 +53,7 @@ export function showPortrait(stage: Stage): void {
   const trackLight = lightPerch(main, renderer);
   main.add(fire.light, dragon.group, dragon.mist.mesh, fire.mesh, world.embers);
   let paused = false;
+  let time = 0;
   if (wings || claws) {
     if (wings) {
       dragon.fly([270, 175, 0, 3.51, .16, -.46, -.05]);
@@ -83,7 +86,21 @@ export function showPortrait(stage: Stage): void {
   });
   stage.start(dt => {
     if (paused || (compare && mesh.material === before)) return;
-    if (wings) dt *= .38;
+    if (flight) {
+      // Track the hips through a long bank. The profile exposes all seven
+      // tail joints and the head-on pass shows the full loaded stroke.
+      time += dt / 60;
+      const turn = time * .62 + .91;
+      const yaw = 1.33 * Math.sin(turn);
+      const pitch = -.085 - .14 * Math.sin(time * 1.24 + .7);
+      const travel = -840 * Math.cos(turn);
+      // Move the camera with the pass, retaining the actual airspeed on
+      // the rig. The background moves a shorter distance for parallax.
+      stage.camera.position.x = width / 2 + travel;
+      const x = stage.camera.position.x + Math.sin(yaw) * 81;
+      dragon.fly([x, 225 + 9 * Math.cos(time * 1.24 + .7), 0, 3.03, yaw, pitch]);
+      stage.worldCamera.setViewOffset(width, height, 134 + .047 * travel, 0, w * .575, h * .575);
+    } else if (wings) dt *= .38;
     fire.update(dt);
     if (wings || claws || compare) dragon.update(dt);
     else if (director) director.update(dt);
@@ -95,7 +112,7 @@ export function showPortrait(stage: Stage): void {
       }
       dragon.update(dt);
     }
-    trackLight(dragon.group);
+    trackLight(dragon.group, claws);
     world.update(dt, fire.glow);
   });
 }

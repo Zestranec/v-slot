@@ -72,6 +72,15 @@ In Vite open `?game=dragon3d&debug=wings` for slow flight against the moon or `?
 - `creature/growth.ts` maps the three mirrored pairs of horns onto the centre lines in `tools/head/shape.py`. Each claw follows its terminal joint. A signed attribute stores the distance along the shaft, radial direction and mask. The shader wraps a common grain around the shaft and softens growth rings on the smoother claws. If the rig changes, update the centre lines, finger names and atlas outlines together and rerun `tests/games/dragon3d-skin.test.ts`.
 - Run `node src/games/dragon3d/tools/pack-wings.cjs` with `sharp` installed to reproduce both WebP files from the seeded generator. The RGB channels of `webbing.webp` encode vessels, thickness and fibres. In `sheath.webp` they encode longitudinal grain, growth rings and surface wear. Both maps use linear data with the top row at V=0. Only the sheath repeats along U.
 
+### Flight dynamics
+
+In Vite open `?game=dragon3d&debug=flight` for the tracking shot. The dragon banks through head-on and profile views, sweeping past the camera and gliding at speed. Open `?game=dragon3d&debug=wings` for a fixed, slow front view. Tap to pause and resume. The game and both previews share the adult dragon's flight rig.
+
+- `creature/FlightDynamics.ts` measures the route in body lengths per second, unwraps heading changes and ignores off-camera cuts. It retimes the four beats of the exported clip, increases cadence on climbs and blends toward a spread pose on fast passes. Springs integrate in steps of at most 1/120 s. Each of the seven tail joints follows the previous one with a delay.
+- `creature/FlightRig.ts` restores the previous clip pose before the mixer advances. It applies the stroke from shoulder through wrist to the outer rays, keeps the independent hand target on the visible wrist and folds the legs. It replaces the vertical bob on the root bone and counter-rotates the neck. The rail grip and aimed flame run afterwards. The director keeps the same path keys, hit times and landing coordinates.
+- Tune `scene3d.dragon.flight` for the nominal beat duration in milliseconds, climb response, glide blend, sweep and flex angles, heave in model units, banking and tail response. If the GLB changes, check the beat count, the spread sample, the wrist chains and the tail rest axis. The slow wing view also shows the membrane responding to the new tip speed.
+- `tests/games/dragon3d-flight.test.ts` covers the phase curve, glide, turn response, propagation and frame rates. `tests/games/dragon3d-life.test.ts` exercises the exported skeleton through a power stroke, a glide and a return to the rail.
+
 ### Breathing, gaze and touch
 
 Tune these behaviours in `config.json` under `scene3d.dragon.life`. The timing of idle displays lives in `scene3d.idle`. Durations use game time in milliseconds.

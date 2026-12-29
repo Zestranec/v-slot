@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type DirectionalLight, Group, type Matrix3, type Mesh, MeshStandardMaterial, Scene, ShaderLib, type SkinnedMesh, Vector3, type WebGLRenderer,
 } from 'three';
+import { orbitPose } from '../../src/games/dragon3d/creature/flight';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -182,6 +183,70 @@ describe('Dragon 3D production skeleton', () => {
     for (let i = 0; i < 60; i++) tick();
     expect(dragon.mist.mesh.visible).toBe(false);
     expect(paw.getWorldPosition(new Vector3()).distanceTo(grip)).toBeGreaterThan(50);
+    dragon.play('idle', .6);
+    dragon.fly(null);
+    for (let i = 0; i < 70; i++) tick();
+    expect(paw.getWorldPosition(new Vector3()).distanceTo(grip)).toBeLessThan(1);
+  });
+
+  it('keeps the jet on the moving mouth across a victory turn', async () => {
+    const { dragon, model, fire } = await loadDragon();
+    const director = new DragonDirector(dragon, fire);
+    const head = model.scene.getObjectByName('head1_14')!;
+    const jet = vi.spyOn(fire, 'jet').mockImplementation(from => {
+      const expected = new Vector3().fromArray(scene3d.dragon.mouth).applyMatrix4(head.matrixWorld);
+      expect(from.distanceTo(expected)).toBeLessThan(.001);
+    });
+    director.take();
+    director.blow(() => new Vector3(270, -450, 0), 700, 80);
+    for (let frame = 0; frame < 70; frame++) {
+      director.steer(orbitPose(scene3d.victory, .6 + frame / 156));
+      director.update(1);
+    }
+    expect(jet.mock.calls.length).toBeGreaterThan(35);
+  });
+
+  it('leads with the elbow, lets the tip follow and lifts the hips after the power stroke', async () => {
+    const { dragon, model } = await loadDragon();
+    const at = (name: string) => model.scene.getObjectByName(name)!.getWorldPosition(new Vector3()).y;
+    dragon.play('fly', 0);
+    dragon.fly([270, 180, 0, 4, 0, 0]);
+    const frames = Array.from({ length: 75 }, () => {
+      dragon.update(1);
+      return [at('flyarm2L_26'), at('flyarm3L_25'), at('flywing003L_30'), at('rootupper_109')];
+    });
+    const extreme = (channel: number, fn: typeof Math.min) => {
+      const values = frames.map(row => row[channel]);
+      return values.indexOf(fn(...values));
+    };
+    const wrist = extreme(1, Math.min), tip = extreme(2, Math.min);
+    expect(extreme(0, Math.min)).toBeLessThan(wrist);
+    expect(tip).toBeGreaterThanOrEqual(wrist);
+    expect(extreme(3, Math.max)).toBeGreaterThan(tip + 8);
+    expect(frames[0][2] - frames[tip][2]).toBeGreaterThan(240);
+  });
+
+  it('keeps both finger fans attached during a fast glide without moving the route or stretching the tail', async () => {
+    const { dragon, model } = await loadDragon();
+    const mesh = model.scene.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh;
+    const find = (name: string) => mesh.skeleton.bones.find(b => b.name.startsWith(name))!;
+    const tips = ['L', 'R'].map(tag => [find('flyarm3' + tag), find('flyIKhand' + tag)]);
+    const tail = Array.from({ length: 7 }, (_, i) => find('tail00' + (i + 1)));
+    const lengths = tail.map(b => b.position.length());
+    const a = new Vector3(), b = new Vector3();
+    dragon.play('fly', 0);
+    for (let i = 0; i < 120; i++) {
+      dragon.fly([270, 50 + 14 * i, 0, 4, .1, .24]);
+      dragon.update(1);
+      expect(dragon.group.position.toArray()).toEqual([270, -50 - 14 * i, 0]);
+      for (const [wrist, anchor] of tips) {
+        expect(wrist.getWorldPosition(a).distanceTo(anchor.getWorldPosition(b))).toBeLessThan(1.3);
+      }
+      tail.forEach((joint, j) => {
+        expect(joint.position.length()).toBeCloseTo(lengths[j], 3);
+        expect(joint.quaternion.length()).toBeCloseTo(1, 3);
+      });
+    }
   });
 });
 

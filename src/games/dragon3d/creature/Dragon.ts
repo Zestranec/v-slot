@@ -12,6 +12,7 @@ import { DragonLife, Attention } from './DragonLife';
 import { Perch } from './Perch';
 import { BreathMist } from './BreathMist';
 import { aimChain } from './aim';
+import { FlightRig } from './FlightRig';
 import type { Pose } from './flight';
 import { moonRim } from './moonRim';
 import { liftHead, towardsPlayer } from './headLift';
@@ -42,6 +43,7 @@ export class Dragon {
   private attention: Attention;
   private face: DragonFace;
   private rig: Perch;
+  private flight: FlightRig;
   private life = new DragonLife();
   readonly mist = new BreathMist();
   private lookGoal = new Vector3();
@@ -101,6 +103,7 @@ export class Dragon {
     for (const name of ['idle', 'roar', 'fly'] as const) {
       this.actions[name] = this.mixer.clipAction(gltf.animations.find(a => a.name === name)!);
     }
+    this.flight = new FlightRig(bone, this.actions.fly);
     this.actions.roar.setLoop(LoopOnce, 1).clampWhenFinished = true;
     this.actions.idle.play();
     this.mixer.addEventListener('finished', () => this.play('idle'));
@@ -113,6 +116,7 @@ export class Dragon {
     if (this.current === name && name !== 'roar') return;
     const next = this.actions[name].reset();
     next.timeScale = name === 'roar' ? scene3d.dragon.roarSpeed : 1;
+    if (name === 'fly') this.flight.start();
     if (name === 'roar') next.time = scene3d.dragon.roarFrom;
     next.crossFadeFrom(this.actions[this.current], fade, false).play();
     this.current = name;
@@ -180,6 +184,7 @@ export class Dragon {
 
   update(dt: number, busy = false): void {
     const ms = dt * 1000 / 60;
+    this.flight.before(this.pose, dt / 60);
     this.rig.restore();
     this.mixer.update(dt / 60);
     const b = this.breath;
@@ -206,15 +211,17 @@ export class Dragon {
     this.group.rotation.set(pitch, yaw, roll ?? 0, 'YXZ');
     this.group.scale.setScalar(scale);
     this.lift.value += ((this.pose ? 0 : d.headLift) - this.lift.value) * Math.min(1, dt * 0.2);
+    this.flight.after(this.group);
     this.grip.update(dt, !this.pose, life.squeeze, life.shift);
     aimChain(this.chain, this.attention.head, this.aim);
     this.head.rotateY(L.headTilt * life.tilt);
 
-    // The authored idle clip has a wide gape. Relax the hinge between
-    // exhales and give the original clip full control for roaring and flight.
-    this.jaw.rotation.x += (L.jawRestAngle - this.jaw.rotation.x) * life.jawRelax;
-    const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : this.pose ? 0.75 : L.exhaleJaw * life.exhale;
+    // Fly with the jaw mostly shut between breaths. Keep the roar and
+    // the aimed jet free to open the full hinge.
+    const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : this.pose ? .09 : L.exhaleJaw * life.exhale;
     this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 0.22);
+    const relax = Math.max(life.jawRelax, this.flight.weight * .89 * (1 - this.mouthOpen));
+    this.jaw.rotation.x += (L.jawRestAngle - this.jaw.rotation.x) * relax;
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);
     this.wings?.(dt, this.group);
