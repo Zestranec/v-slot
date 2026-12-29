@@ -2,8 +2,10 @@ import { type Group, Vector3 } from 'three';
 import { config, scene3d } from '../config';
 import { gameEvents } from '@/engine/headless';
 import type { Timeline } from '../gl/Timeline';
+import type { DragonVoice } from './DragonVoice';
 import type { Dragon } from './Dragon';
 import type { Pose } from './flight';
+import { winLevel } from './Expression';
 import { railPass, type Route } from './railPass';
 import type { FireBreath } from './FireBreath';
 
@@ -17,8 +19,8 @@ const between = ([a, b]: number[]) => a + Math.random() * (b - a);
 
 /**
  * What the dragon does and when. Listens to gameEvents only (Hard Rule 10):
- * watches the spin, spits fire on a teasing reel (the flights into and out of the nest
- * are NestShow's), leaves the BIG+ shows to VictoryFlight, and lives its own life while idle.
+ * tracks the spin, reacts to the result, then yields to VictoryFlight.
+ * NestShow owns the flights into and out of the nest.
  */
 export class DragonDirector {
   private idleIn = scene3d.idle.firstMs;
@@ -31,6 +33,11 @@ export class DragonDirector {
   private fast = false;
   private feature = false;
   private time = 0;
+  private prize = new Vector3(RX + AW / 2, -(RY + AH / 2), 90);
+  private landingLevel = 0;
+  private chuckles = 0;
+  private afterTransform = false;
+  private teasing = false;
 
   /** The fire has reached the teasing reel (it starts to burn only now). */
   onTeaseHit: (reel: number) => void = () => undefined;
@@ -40,39 +47,103 @@ export class DragonDirector {
   get downwash() { return this.dragon.downwash; }
   get mist() { return this.dragon.mist.mesh; }
 
-  constructor(private dragon: Dragon, private fire: FireBreath) {
+  constructor(private dragon: Dragon, private fire: FireBreath, private voice?: DragonVoice) {
     const on = gameEvents.on.bind(gameEvents);
     on('spinStart', ({ turbo, quick }) => {
       this.interruptIdle();
       this.spinning = true;
+      this.afterTransform = false;
+      this.voice?.stop();
+      dragon.cancelSpit();
+      this.landingLevel = 0;
+      dragon.expression.reset();
       this.fast = turbo || quick;
       dragon.lookAt(new Vector3(RX + AW / 2, -(RY + AH * 0.6), 160));
       this.rest();
     });
-    on('reelsStopped', () => { this.spinning = false; this.rest(); });
+    on('reelsStopped', ({ result }) => {
+      this.spinning = false;
+      // A slam stop can skip anticipationEnd. No late hit on a stopped reel.
+      if (this.teasing) dragon.stopBreath(true);
+      this.teasing = false;
+      this.rest();
+      // Remember the best line but wait for the public win event. A
+      // transform or a nest may still have to play before the reveal.
+      const best = result.wins.reduce((a, w) => w.multiplier > a.multiplier ? w : a, result.wins[0]);
+      const cells = best?.positions;
+      const cell = cells?.[Math.floor((cells.length - 1) / 2)];
+      if (cell && !result.feature) this.prize.copy(cellCenter(cell[0], cell[1], 90));
+      else this.prize.set(RX + AW / 2, -(RY + AH / 2), 90);
+      if (result.totalWin > 0 || result.feature || result.freeSpins) return;
+      if (result.transform) this.afterTransform = true;
+      else this.laugh();
+    });
+    on('transform', () => {
+      if (this.afterTransform) this.laugh();
+      this.afterTransform = false;
+    });
     on('symbolLanding', ({ reel, row }) => {
       dragon.lookAt(cellCenter(reel, row, 40));
     });
     on('anticipationStart', ({ reel }) => {
+      this.teasing = true;
       const x = RX + reel * RW + RW / 2;
       dragon.breathe(() => new Vector3(x, -(RY + AH * (0.42 + 0.3 * Math.sin(this.time * 2.4))), 34), config.tease!.extraMs * 1.4, 0.75, { size: 92, spread: 0.12 },
         () => this.onTeaseHit(reel));
     });
     on('anticipationEnd', () => dragon.stopBreath());
-    on('win', ({ category }) => {
-      if (category && this.fast) this.sweep(900, 1);
+    on('win', ({ amount, totalBet, category }) => {
+      const level = winLevel(category, amount / totalBet);
+      this.celebrate(level);
+      if (category && !this.fast) this.landingLevel = level;
       this.rest();
     });
-    on('featureStart', () => { this.feature = true; dragon.stopBreath(); dragon.play('roar'); }); // NestShow takes over
+    on('winTier', ({ category }) => {
+      const level = winLevel(category, 0);
+      dragon.expression.tier(level);
+      this.landingLevel = Math.max(this.landingLevel, level);
+    });
+    on('featureStart', () => {
+      this.feature = true;
+      this.afterTransform = false;
+      this.voice?.stop();
+      dragon.cancelSpit();
+      this.landingLevel = 0;
+      dragon.expression.reset();
+      dragon.stopBreath();
+      dragon.play('roar');
+    });
     on('featureEnd', () => { this.feature = false; this.rest(); });
+  }
+
+  /** A glance at the player followed by four uneven, diminishing chuckles. */
+  laugh(): void {
+    this.interruptIdle();
+    const { rates } = scene3d.dragon.expression.laugh;
+    const rate = rates[this.chuckles++ % rates.length];
+    this.dragon.cancelSpit();
+    this.dragon.expression.laugh(rate);
+    void this.voice?.play('laugh', rate);
+    this.gazeIn = scene3d.dragon.life.focusMs;
+    this.rest();
+  }
+
+  /** Also used by the face preview, without emitting a fake payout. */
+  celebrate(level: number): void {
+    this.interruptIdle();
+    this.dragon.expression.win(level, this.prize);
+    const { power } = scene3d.dragon.expression.spit;
+    this.dragon.spit(level, this.fast);
+    void this.voice?.play('spit', this.fast ? 1.26 : 1, power[level - 1]);
+    this.gazeIn = scene3d.dragon.life.focusMs;
   }
 
   // ── who steers: a new flight takes the dragon over from the running one ──
   private flight = 0;
   get current(): number { return this.flight; }
   get pose(): Pose { return this.dragon.at; }
-  /** The nest has the dragon. */
-  get busy(): boolean { return this.feature; }
+  /** Let the initial spit leave the mouth before a quick victory takeoff. */
+  get busy(): boolean { return this.feature || this.dragon.spitting; }
   holds(ticket: number): boolean { return this.flight === ticket; }
   take(load = false): number {
     this.dragon.stopBreath();
@@ -108,7 +179,13 @@ export class DragonDirector {
         switched = true;
       }
     });
-    if (home && this.holds(ticket)) dragon.fly(null);
+    if (home && this.holds(ticket)) {
+      dragon.fly(null);
+      if (name === 'return' && this.landingLevel && !this.feature && !this.spinning) {
+        dragon.expression.win(this.landingLevel, this.prize, true);
+        this.landingLevel = 0;
+      }
+    }
   }
 
   /** Fire runs over the reels from side to side. */
@@ -139,7 +216,7 @@ export class DragonDirector {
 
   /** The player tapped somewhere: the dragon glances there. */
   notice(x: number, y: number): void {
-    if (this.spinning || this.feature || this.dragon.flying) return;
+    if (this.spinning || this.feature || this.dragon.flying || this.dragon.expression.active) return;
     if (!this.ambient && (this.dragon.breathing || this.dragon.roaring)) return;
     this.interruptIdle();
     this.dragon.notice(x, y);
@@ -155,7 +232,7 @@ export class DragonDirector {
     this.time += ms / 1000;
     const busy = this.spinning || this.feature || this.dragon.flying;
     this.dragon.update(dt, busy);
-    if (busy || this.dragon.breathing || this.dragon.roaring) return;
+    if (busy || this.dragon.breathing || this.dragon.roaring || this.dragon.expression.active) return;
     this.ambient = false;
     if (this.dragon.resting) {
       if (this.dozing) return;

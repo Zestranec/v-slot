@@ -1,0 +1,74 @@
+import { soundSettings } from '@/engine/headless';
+import { scene3d } from '../config';
+import chuckle from '../art/chuckle.wav?url';
+import spit from '../art/spit.wav?url';
+
+const E = scene3d.dragon.expression;
+const clips = { laugh: chuckle, spit };
+type Cue = keyof typeof clips;
+
+/** A single voice for the adult. Decode off the critical loading path.
+ * Only unlock Web Audio from a user gesture, including in the portrait. */
+export class DragonVoice {
+  private context?: AudioContext;
+  private buffers: Partial<Record<Cue, Promise<AudioBuffer | null>>> = {};
+  private current?: { source: AudioBufferSourceNode; gain: GainNode };
+  private ticket = 0;
+
+  constructor() {
+    const unlock = () => {
+      if (!window.AudioContext) return;
+      if (!this.context) {
+        const ctx = this.context = new AudioContext();
+        for (const cue of Object.keys(clips) as Cue[]) {
+          this.buffers[cue] = fetch(clips[cue]).then(r => r.arrayBuffer())
+            .then(data => ctx.decodeAudioData(data)).catch(() => null);
+        }
+      }
+      if (this.context.state !== 'running') void this.context.resume().catch(() => {});
+    };
+    window.addEventListener('pointerdown', unlock, true);
+    // On touchscreens user activation may only arrive on pointerup.
+    window.addEventListener('pointerup', unlock, true);
+    window.addEventListener('keydown', unlock, true);
+    soundSettings.onChange(muted => { if (muted) this.stop(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.stop(); });
+  }
+
+  stop(): void {
+    this.ticket++;
+    if (!this.current) return;
+    const { source, gain } = this.current;
+    const now = gain.context.currentTime;
+    gain.gain.setTargetAtTime(0, now, .008);
+    source.stop(now + .04);
+    this.current = undefined;
+  }
+
+  async play(cue: Cue, rate: number, strength = 1): Promise<void> {
+    this.stop();
+    const ctx = this.context;
+    if (!ctx || soundSettings.muted || document.hidden) return;
+    const ticket = this.ticket;
+    const start = ctx.currentTime;
+    const buffer = await this.buffers[cue];
+    if (!buffer || ticket !== this.ticket) return;
+    if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+    if (ticket !== this.ticket || ctx.state !== 'running') return;
+    const elapsed = (ctx.currentTime - start) * rate;
+    if (elapsed >= buffer.duration) return;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    gain.gain.value = E[cue].gain * strength;
+    source.connect(gain).connect(ctx.destination);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      if (this.current?.source === source) this.current = undefined;
+    };
+    this.current = { source, gain };
+    source.start(0, elapsed);
+  }
+}

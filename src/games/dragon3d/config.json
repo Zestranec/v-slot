@@ -54,6 +54,24 @@
         "lava": { "color": "#ff7034", "power": 0.9, "from": [240, -940, 145] },
         "shadow": { "span": 704, "resolution": 1024, "compactBelow": 640, "strength": 0.86, "bias": -0.00016, "normalBias": 0.62, "rail": 0.57 }
       },
+      "expression": {
+        "laugh": {
+          "rates": [0.83, 0.9, 0.78], "durationMs": 1520, "gain": 0.52,
+          "beats": [[65, 153, 270, 1], [302, 388, 516, 0.91], [542, 650, 797, 0.78], [835, 957, 1160, 0.56]],
+          "chestPx": 5.2, "tilt": 0.17, "throw": 0.24, "closeMs": 39
+        },
+        "spit": {
+          "aim": [463, 196, 264], "fastJawMs": 148, "life": 0.36, "spread": 0.18,
+          "durationMs": [170, 223, 256, 305, 385, 462], "size": [52, 65, 74, 83, 94, 103],
+          "power": [0.59, 0.7, 0.78, 0.86, 0.95, 1], "gain": 0.72
+        },
+        "noticeAt": 4, "holdMs": [1220, 1490, 1580, 1720, 1890, 2100],
+        "jaw": [0.19, 0.34, 0.51, 0.62, 0.76, 0.91],
+        "jawOpenMs": 38, "jawCloseMs": 66, "tierMs": 780, "resetMs": 82,
+        "glanceMs": 245, "fixationMs": [320, 810], "refocusMs": 56, "saccade": 0.087,
+        "lidLagMs": 13, "irisCloseMs": 72, "irisOpenMs": 260, "flareMs": 68,
+        "sniffMs": 530, "brow": 0.19, "curl": 0.155, "pitch": 0.13
+      },
       "life": {
         "breathMs": [3250, 4780], "inhale": 0.39, "chestLift": 5.5, "ribExpansion": 0.018,
         "headSize": 1.12, "headTilt": 0.095, "neckPitch": 0.044, "shiftPx": 9, "shiftMs": [4400, 7800],

@@ -3,6 +3,7 @@ import { debugging } from '@/engine/headless';
 import { config, scene3d } from './config';
 import { dragonModel } from './assets';
 import { Dragon } from './creature/Dragon';
+import { DragonVoice } from './creature/DragonVoice';
 import { DragonDirector } from './creature/DragonDirector';
 import { FireBreath } from './creature/FireBreath';
 import { lightPerch } from './creature/dragonLight';
@@ -13,9 +14,12 @@ import { towardsPlayer } from './creature/headLift';
 import { buildEnvironment } from './gl/materials';
 import { HeatBar } from './ui/HeatBar';
 import { ReelFrame } from './reels/ReelFrame';
+import { eyePreview, expressionPreview } from './facePreview';
 import { railPreview } from './railPreview';
 import { World } from './world/World';
 
+const eyes = debugging('eyes');
+const emotions = !eyes && debugging('emotions');
 const paws = debugging('paws');
 const landing = paws || debugging('landing');
 const flight = debugging('flight');
@@ -25,6 +29,8 @@ const compare = !wings && !claws && debugging('scales');
 const breathe = !wings && !claws && !compare && debugging('fire');
 
 function framing() {
+  if (eyes) return { x: 208, y: 33, width: 79, height: 45, maxResolution: 16 };
+  if (emotions) return { x: 108, y: -7, width: 407, height: 240, maxResolution: 5 };
   if (paws) return { x: 72, y: 42, width: 378, height: 213, maxResolution: 5 };
   if (landing) return { x: 0, y: -51, width: 540, height: 304, maxResolution: 4 };
   if (flight) return { x: 0, y: -20, width: 540, height: 364, maxResolution: 4 };
@@ -54,7 +60,10 @@ export function showPortrait(stage: Stage): void {
   const before = mesh.material as MeshStandardMaterial;
   const dragon = new Dragon(model, fire);
   const after = mesh.material as MeshStandardMaterial;
-  const director = wings || claws || breathe || compare ? null : new DragonDirector(dragon, fire);
+  const voice = emotions ? new DragonVoice() : undefined;
+  const director = eyes || wings || claws || breathe || compare ? null : new DragonDirector(dragon, fire, voice);
+  const eye = eyes && eyePreview(stage, dragon, mesh.skeleton.bones.find(b => b.name.startsWith('head1'))!, w, h);
+  const show = voice && director && expressionPreview(stage, dragon, director, voice, fire, crop);
   const replay = landing && director ? railPreview(director) : null;
   const { aim, firstMs, pauseMs } = scene3d.fire.preview;
   let next = firstMs;
@@ -64,7 +73,7 @@ export function showPortrait(stage: Stage): void {
   main.add(fire.light, dragon.group, dragon.mist.mesh, dragon.downwash.mesh, fire.mesh, world.embers);
   let paused = false;
   let time = 0;
-  if (wings || claws || landing) {
+  if (!eyes && !emotions && (wings || claws || landing)) {
     if (wings) {
       dragon.fly([270, 175, 0, 3.51, .16, -.46, -.05]);
       dragon.play('fly', 0);
@@ -98,13 +107,21 @@ export function showPortrait(stage: Stage): void {
     canvas.addEventListener('pointerup', restore);
     canvas.addEventListener('pointercancel', restore);
     canvas.addEventListener('lostpointercapture', restore);
-  } else canvas.addEventListener('pointerdown', e => {
+  } else if (!eyes && !emotions) canvas.addEventListener('pointerdown', e => {
     if (!director) { next = 0; return; }
     const rect = canvas.getBoundingClientRect();
     director.notice(x + w * (e.clientX - rect.left) / rect.width, y + h * (e.clientY - rect.top) / rect.height);
   });
   stage.start(dt => {
     if (paused || (compare && mesh.material === before)) return;
+    if (eye || show) {
+      if (eye) dt *= .62;
+      if (eye) eye(dt);
+      else if (show && !show(dt)) return;
+      trackLight(dragon.group, false);
+      world.update(dt, fire.glow, dragon.downwash.wind);
+      return;
+    }
     if (replay) {
       dt *= paws ? .33 : .78;
       replay(dt);

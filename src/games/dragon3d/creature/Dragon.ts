@@ -7,6 +7,7 @@ import type { DragonModel } from '../assets';
 import { mapGrowth } from './growth';
 import { splitWings } from './wingMembrane';
 import { keratin } from './dragonSkin';
+import { Expression } from './Expression';
 import { DragonFace } from './DragonFace';
 import { DragonLife, Attention } from './DragonLife';
 import { Perch } from './Perch';
@@ -23,7 +24,7 @@ import type { FireBreath, JetShape } from './FireBreath';
 
 type Clip = 'idle' | 'roar' | 'fly';
 
-interface Breath { target: () => Vector3; ms: number; age: number; power: number; shape: JetShape; onHit?: () => void }
+interface Breath { spit?: boolean; windup: number; target: () => Vector3; ms: number; age: number; power: number; shape: JetShape; onHit?: () => void }
 
 const X = new Vector3(1, 0, 0);
 const L = scene3d.dragon.life;
@@ -52,7 +53,7 @@ export class Dragon {
   private lookGoal = new Vector3();
   private aim = scene3d.dragon.gaze;
   private aimGoal = scene3d.dragon.gaze;
-  private mouthOpen = 0;
+  readonly expression = new Expression();
   private jawHeat = 0;
   private breath: Breath | null = null;
   private mouthAt = new Vector3();
@@ -131,7 +132,7 @@ export class Dragon {
   get perch(): Pose {
     const d = scene3d.dragon;
     const { shift, lift, lean } = this.life;
-    return [d.x + shift * L.shiftPx, d.y + this.drop - lift, d.z - this.drop * 1.5 + lean, d.scale, d.yaw, d.pitch];
+    return [d.x + shift * L.shiftPx, d.y + this.drop - lift - this.expression.heave * d.expression.laugh.chestPx, d.z - this.drop * 1.5 + lean, d.scale, d.yaw, d.pitch];
   }
 
   /** Where it is right now, flying or not. */
@@ -161,6 +162,7 @@ export class Dragon {
     const dy = y - (height / 2 - (p.y + height / 2) * k);
     const [rx, ry] = L.headHit;
     const hit = (dx / (rx * k)) ** 2 + (dy / (ry * k)) ** 2 <= 1;
+    this.expression.reset(hit);
     this.life.wake(hit);
     if (hit) this.meetEyes();
     else this.lookGoal.set(x, -y, 260);
@@ -181,11 +183,32 @@ export class Dragon {
   /** Breathes fire at a (moving) target; a new breath replaces the running one. `onHit`: the first flames have arrived. */
   breathe(target: () => Vector3, ms: number, power = 1, shape: Partial<JetShape> = {}, onHit?: () => void): void {
     const f = scene3d.fire;
-    this.breath = { target, ms, age: 0, power, shape: { rate: f.rate, size: f.size, life: f.life, spread: f.spread, ...shape }, onHit };
+    this.breath = { target, ms, windup: scene3d.dragon.jawMs, age: 0, power, shape: { rate: f.rate, size: f.size, life: f.life, spread: f.spread, ...shape }, onHit };
   }
 
-  stopBreath(): void {
-    if (this.breath) this.breath.ms = Math.min(this.breath.ms, this.breath.age);
+  /** A short detached tongue of fire above the pay lines. It never ignites
+   * a tile or delivers a hit callback, and can be cut off by a new spin. */
+  spit(level: number, fast: boolean): void {
+    const s = scene3d.dragon.expression.spit;
+    const i = level - 1;
+    const [x, y, z] = s.aim;
+    const to = new Vector3(x, -y, z);
+    this.breath = {
+      spit: true, target: () => to, age: 0, power: s.power[i],
+      windup: fast ? s.fastJawMs : scene3d.dragon.jawMs, ms: s.durationMs[i],
+      shape: { rate: scene3d.fire.rate, size: s.size[i], life: s.life, spread: s.spread },
+    };
+  }
+
+  get spitting(): boolean { return !!this.breath?.spit; }
+
+  cancelSpit(): void {
+    if (this.breath?.spit) this.breath = null;
+  }
+
+  stopBreath(immediate = false): void {
+    if (immediate) this.breath = null;
+    else if (this.breath) this.breath.ms = Math.min(this.breath.ms, this.breath.age);
   }
 
   get breathing(): boolean { return !!this.breath; }
@@ -200,14 +223,22 @@ export class Dragon {
     if (b) {
       b.age += ms;
       this.lookGoal.copy(b.target());
-      if (b.age > b.ms + d.jawMs) this.breath = null;
+      if (b.age > b.ms + b.windup) this.breath = null;
     }
-    const blowing = !!b && b.age > d.jawMs && b.age < b.ms + d.jawMs;
+    const blowing = !!b && b.age > b.windup && b.age < b.ms + b.windup;
     const perched = this.current === 'idle' && (!this.pose || !!this.rail?.paws[0].planted);
     const life = this.life;
-    life.update(ms, perched, !!b, busy);
-    this.attention.update(ms, this.lookGoal, !!b, life.interest);
-    this.rig.pose(life);
+    life.update(ms, perched, !!b, busy || this.expression.active);
+    const face = this.expression;
+    const warm = b ? Math.max(0, Math.min(1, 1 + (b.age - b.windup) / scene3d.fire.jet.preheatMs)) : 0;
+    this.jawHeat = Math.max(warm * warm, this.jawHeat * .85 ** dt);
+    const heat = Math.max(this.jawHeat, this.fire.glow);
+    face.update(ms, life, perched, heat, !!b, this.roaring);
+    // Fixate the win during the intake, then let the eyes catch the jet.
+    const peek = b?.spit && b.age < b.windup * .45;
+    const target = face.target(this.lookGoal, perched && (!b || !!peek));
+    this.attention.update(ms, b ? this.lookGoal : target, !!b, life.interest, target);
+    this.rig.pose(life, face.heave);
     // the roar clip throws the head back by itself: let it, unless there is fire to aim
     this.aimGoal = b ? 1 : perched ? d.gaze + (L.engagedAim - d.gaze) * life.interest : 0;
     this.aim += (this.aimGoal - this.aim) * Math.min(1, dt * 0.1);
@@ -222,26 +253,27 @@ export class Dragon {
     this.flight.after(this.group, this.rail);
     this.grip.update(dt, !this.pose, life.squeeze, life.shift, this.rail);
     aimChain(this.chain, this.attention.head, this.aim);
-    this.head.rotateY(L.headTilt * life.tilt);
+    this.head.rotateY(L.headTilt * life.tilt + (b ? 0 : face.tilt));
+    if (!b && !this.roaring) this.head.rotateX(face.pitch);
 
     // Fly with the jaw mostly shut between breaths. Keep the roar and
     // the aimed jet free to open the full hinge.
-    const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : this.pose ? .09 : L.exhaleJaw * life.exhale;
-    this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 0.22);
-    const relax = Math.max(life.jawRelax, this.flight.weight * .89 * (1 - this.mouthOpen));
+    const resting = face.active ? .08 : L.exhaleJaw;
+    const gape = b?.spit ? .37 + .63 * b.power : 1;
+    const open = b && b.age < b.ms + b.windup ? gape : this.roaring ? 0 : this.pose ? .09 : resting * life.exhale;
+    const jaw = face.hinge(ms, open, !!b || this.roaring);
+    const relax = Math.max(life.jawRelax, this.flight.weight * .89 * (1 - jaw));
     this.jaw.rotation.x += (L.jawRestAngle - this.jaw.rotation.x) * relax;
-    this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
+    this.jaw.rotateOnAxis(X, -jaw * d.jawAngle);
+    if (!b && !this.roaring) this.jaw.rotateZ(face.sneer * jaw * .046);
     this.group.updateMatrixWorld(true);
     this.wings?.(dt, this.group);
     this.downwash.update(ms, this.group, this.rail);
-    const warm = b ? Math.max(0, Math.min(1, 1 + (b.age - d.jawMs) / scene3d.fire.jet.preheatMs)) : 0;
-    this.jawHeat = Math.max(warm * warm, this.jawHeat * .85 ** dt);
-    const heat = Math.max(this.jawHeat, this.fire.glow);
     this.fire.warmMouth(this.head.localToWorld(this.snout.set(0, 10.1, -1.92)), this.jawHeat);
-    this.face.update(this.attention.eyes, life, Math.min(1, this.aim / d.gaze), heat);
-    this.mist.update(ms, this.face, this.lift.value, perched && !b ? life.exhale : 0);
+    this.face.update(this.attention.eyes, life, face, Math.min(1, this.aim / d.gaze), heat);
+    this.mist.update(ms, this.face, this.lift.value, perched && !b ? Math.max(life.exhale, face.mist) : 0);
 
-    if (b?.onHit && b.age > d.jawMs + b.shape.life * 1000 * scene3d.fire.reach) {
+    if (b?.onHit && b.age > b.windup + b.shape.life * 1000 * scene3d.fire.reach) {
       b.onHit();
       b.onHit = undefined;
     }

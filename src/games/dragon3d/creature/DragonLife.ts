@@ -27,8 +27,8 @@ export class Attention {
     this.neck.copy(start);
   }
 
-  update(ms: number, target: Vector3, fire: boolean, interest: number): void {
-    this.eyes.lerp(target, follow(ms, L.eyeMs));
+  update(ms: number, target: Vector3, fire: boolean, interest: number, eyeTarget = target): void {
+    this.eyes.lerp(eyeTarget, follow(ms, L.eyeMs));
     if (fire) {
       this.head.lerp(target, follow(ms, L.fireAimMs));
       this.neck.copy(this.head);
@@ -66,6 +66,8 @@ export class DragonLife {
   inhale = 0;
   exhale = 0;
   lid = 0;
+  otherLid = 0;
+  veil = 0;
   interest = 0;
   flinch = 0;
   shift = 0;
@@ -92,11 +94,15 @@ export class DragonLife {
   private eyelids(ms: number): number {
     this.blinkTime += ms;
     const [shut, hold, open] = L.blinkMs;
-    if (this.blinkTime > shut + hold + open) {
+    if (this.blinkTime > shut + hold + open + scene3d.dragon.expression.lidLagMs) {
       const repeat = !this.blinkAgain && Math.random() < 0.15;
       this.blinkTime = repeat ? -open : -between(L.blinkEveryMs);
       this.blinkAgain = repeat;
     }
+    // A translucent inner lid crosses from the nose just ahead of the blink.
+    const lag = scene3d.dragon.expression.lidLagMs;
+    this.otherLid = blinkAt(this.blinkTime - lag);
+    this.veil = blinkAt(this.blinkTime + lag * 2);
     return blinkAt(this.blinkTime);
   }
 
@@ -118,7 +124,9 @@ export class DragonLife {
     const focus = smooth(this.interestLeft / (L.focusMs * 0.36));
     this.interest += ((busy || fire ? 1 : focus) - this.interest) * follow(ms, L.followMs);
     this.dilation += ((fire ? -1 : focus + this.rest * 0.65) - this.dilation) * follow(ms, L.wingLagMs);
-    this.lid = Math.max(this.eyelids(ms), this.rest * 0.86, fire ? 0.18 : 0);
+    const narrow = Math.max(this.rest * .86, fire ? .18 : 0);
+    this.lid = Math.max(this.eyelids(ms), narrow);
+    this.otherLid = Math.max(this.otherLid, narrow);
 
     // Inhalation is shorter than exhalation. A little pause before the next breath.
     this.phase += ms / this.breathPeriod * (1 + 0.26 * this.interest - 0.28 * this.rest);

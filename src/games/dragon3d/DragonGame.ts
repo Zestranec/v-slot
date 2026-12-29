@@ -13,6 +13,7 @@ import { World } from './world/World';
 import { lightPerch } from './creature/dragonLight';
 import { Dragon } from './creature/Dragon';
 import { VictoryFlight } from './creature/VictoryFlight';
+import { DragonVoice } from './creature/DragonVoice';
 import { DragonDirector } from './creature/DragonDirector';
 import { FireBreath } from './creature/FireBreath';
 import { ReelFrame } from './reels/ReelFrame';
@@ -69,7 +70,7 @@ export class DragonGame {
   constructor(private stage: Stage) {
     this.taps = new Taps(stage.canvas);
     this.world = new World(stage);
-    this.director = new DragonDirector(new Dragon(dragonModel(), this.fire), this.fire);
+    this.director = new DragonDirector(new Dragon(dragonModel(), this.fire), this.fire, new DragonVoice());
     this.director.onTeaseHit = reel => this.reels.ignite(reel);
     this.victory = new VictoryFlight(this.director, this.fire, stage);
     this.winBox = new WinBox3D(this.taps);

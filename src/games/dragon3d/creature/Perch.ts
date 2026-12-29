@@ -29,19 +29,19 @@ export class Perch {
     }
   }
 
-  pose(life: DragonLife): void {
+  pose(life: DragonLife, heave = 0): void {
     for (const { bone, q, s } of this.saved) {
       q.copy(bone.quaternion);
       s.copy(bone.scale);
     }
     // Uniform expansion avoids shearing the shoulder sockets used by arm IK.
-    this.chest.scale.multiplyScalar(1 + L.ribExpansion * life.inhale);
+    this.chest.scale.multiplyScalar(1 + L.ribExpansion * (life.inhale + .58 * heave));
     this.chest.rotateY(life.shift * L.neckPitch * 0.42);
-    this.neck[0].rotateX(L.neckPitch * (life.inhale + life.flinch));
+    this.neck[0].rotateX(L.neckPitch * (life.inhale + life.flinch + heave));
     this.neck[1].rotateX(-L.neckPitch * (life.exhale - life.flinch));
     this.head.scale.multiplyScalar(L.headSize);
     for (const { shoulder, wrist, side } of this.wings) {
-      shoulder.rotateX((life.wing + side * life.shift * 0.35) * L.wingLift);
+      shoulder.rotateX((life.wing + .8 * heave + side * life.shift * 0.35) * L.wingLift);
       wrist.rotateX(life.tip * L.wingLift);
     }
   }
