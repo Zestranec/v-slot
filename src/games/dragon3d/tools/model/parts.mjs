@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 
 /** Texture rectangle of a part: x, y, w, h in px of the 1024 px wide atlas (`skin.mjs` paints them). */
-export const PATCH_AT = { horn: [4, 1032, 256, 56], spike: [268, 1032, 128, 56], scute: [4, 1096, 256, 56], dark: [404, 1032, 40, 40], scales: [520, 1032, 240, 240] };
+export const PATCH_AT = { scute: [4, 600, 256, 56] }; // where the old face was
 export const at = ([x, y, w, h], u, v) => [(x + 2 + u * (w - 4)) / 1024, (y + 2 + v * (h - 4)) / 1024];
 
 /** Where a ray from inside the body leaves it: place, and the bones of the skin there. */
@@ -20,33 +20,6 @@ export function surface({ verts }, tris, from, dir) {
     best = { k, j: near.j, w: near.w };
   }
   return best && { p: from.clone().addScaledVector(d, best.k), j: best.j, w: best.w };
-}
-
-/** A horn or a spike: a round tube along a curve. `points`: [x, y, z, radius]; `rings` > 0 = ridges around it. */
-export function tube({ verts, tris }, { points, skin, patch, sides = 6, steps = 5, ridges = 0, flat = 1 }) {
-  const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)));
-  const { tangents, normals, binormals } = curve.computeFrenetFrames(steps);
-  const first = verts.length;
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps, c = curve.getPoint(t);
-    const k = t * (points.length - 1), n = Math.min(points.length - 2, Math.floor(k));
-    const swell = ridges ? 1 + 0.13 * (1 - ((t * ridges) % 1)) * (1 - t) : 1;
-    const r = (points[n][3] + (points[n + 1][3] - points[n][3]) * (k - n)) * swell;
-    for (let s = 0; s <= sides; s++) {
-      const a = (s / sides) * Math.PI * 2;
-      const out = normals[i].clone().multiplyScalar(Math.cos(a) * flat).addScaledVector(binormals[i], Math.sin(a));
-      verts.push({
-        p: c.clone().addScaledVector(out, r).toArray(), n: out.clone().addScaledVector(tangents[i], 0.15).normalize().toArray(),
-        uv: at(PATCH_AT[patch], t, Math.abs(1 - (2 * s) / sides)), j: [...skin.j], w: [...skin.w],
-      });
-    }
-  }
-  for (let i = 0; i < steps; i++) {
-    for (let s = 0; s < sides; s++) {
-      const a = first + i * (sides + 1) + s, b = a + sides + 1;
-      tris.push([a, a + 1, b], [a + 1, b + 1, b]);
-    }
-  }
 }
 
 /** Overlapping plates along the underside of the neck; `point` = how far their middles reach ahead (V shape). `line`: axis points from the chin to the chest. */
@@ -77,14 +50,5 @@ export function scutes(mesh, body, { line, plates, arc, lift, point = 0, sides =
         tris.push([a, b, a + 1], [a + 1, b, b + 1]);
       }
     }
-  }
-}
-
-/** Triangles added since `from` whose winding disagrees with their normals are turned round. */
-export function faceOut({ verts, tris }, from) {
-  for (const t of tris.slice(from)) {
-    const [a, b, c] = t.map(i => new Vector3(...verts[i].p));
-    const n = b.sub(a).cross(c.sub(a));
-    if (n.dot(new Vector3(...verts[t[0]].n)) < 0) t.reverse();
   }
 }

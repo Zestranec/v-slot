@@ -13,7 +13,8 @@ export function moonRim(skin: MeshStandardMaterial): void {
     shader.fragmentShader = `uniform vec3 rimColor, rimFrom; uniform float rimSharp;\n${shader.fragmentShader}`.replace(
       '#include <opaque_fragment>',
       `float rimEdge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), rimSharp);
-      outgoingLight += rimColor * rimEdge * smoothstep(-0.1, 0.8, dot(normal, rimFrom));
+      float ownLight = max(totalEmissiveRadiance.r, totalEmissiveRadiance.g); // no moon inside the mouth
+      outgoingLight += rimColor * rimEdge * smoothstep(-0.1, 0.8, dot(normal, rimFrom)) * (1.0 - smoothstep(0.02, 0.2, ownLight));
       #include <opaque_fragment>`,
     );
   };

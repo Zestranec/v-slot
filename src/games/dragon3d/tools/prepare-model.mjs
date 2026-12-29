@@ -1,7 +1,7 @@
 /**
  * art/dragon-model.glb (Sketchfab "Red Dragon" by absol, CC BY 4.0) →
- * public/games/dragon3d/dragon.glb (≈2.7 MB): `npm run dragon3d:model`.
- *  - front legs apart from the wings, five fingers, head and neck of the 2D game's dragon (model/);
+ * public/games/dragon3d/dragon.glb (≈3 MB): `npm run dragon3d:model`.
+ *  - front legs apart from the wings, five fingers (model/), the head sculpted in Blender (head/);
  *  - spec/gloss material → plain PBR (base colour, normal, roughness, emissive);
  *  - repaint after the 2D art, emissive map for mouth, throat, eyes and membranes (model/skin.mjs);
  *  - keeps only the clips the game plays; resample + quantize + meshopt, WebP textures.
@@ -17,18 +17,17 @@ import { dedup, meshopt, prune, resample } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { fiveFingers } from './model/fingers.mjs';
 import { fourLegs } from './model/four-legs.mjs';
-import { paintedHead } from './model/head.mjs';
+import { sculptedHead } from './model/head.mjs';
 import { readMesh, writeMesh } from './model/mesh.mjs';
-import { removeNoseHorn } from './model/nose.mjs';
 import { paintSkin, SIZE } from './model/skin.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(HERE, '../art/dragon-model.glb');
 const OUT = process.argv[2] ?? resolve(HERE, '../../../../public/games/dragon3d/dragon.glb');
-/** The painted dragon of the 2D game: horns are cut out of it. */
-const ART = resolve(HERE, '../../dragon/art/source.png');
 /** Scales and shadows baked in Blender (relief.py). */
 const RELIEF = resolve(HERE, '../art/dragon-relief.webp');
+/** The head sculpted in Blender (head/build.py): mesh and maps. */
+const HEAD = resolve(HERE, '../art/dragon-head');
 const CLIPS = ['idle', 'roar', 'fly'];
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
@@ -38,8 +37,7 @@ const root = doc.getRoot();
 for (const clip of root.listAnimations()) if (!CLIPS.includes(clip.getName())) clip.dispose();
 
 const mesh = readMesh(doc);
-removeNoseHorn(mesh);
-paintedHead(doc, mesh);
+sculptedHead(doc, mesh, `${HEAD}.json`);
 fourLegs(doc, mesh);
 fiveFingers(doc, mesh);
 for (const v of mesh.verts) v.uv = [v.uv[0], (v.uv[1] * SIZE.w) / SIZE.h]; // the atlas grew downwards
@@ -49,7 +47,7 @@ doc.createExtension(EXTTextureWebP).setRequired(true);
 for (const m of root.listMaterials()) {
   const sg = m.getExtension('KHR_materials_pbrSpecularGlossiness');
   const normal = m.getNormalTexture();
-  const { color, glow, gloss, normal: bump } = await paintSkin(sg.getDiffuseTexture().getImage(), normal.getImage(), ART, RELIEF);
+  const { color, glow, gloss, normal: bump } = await paintSkin(sg.getDiffuseTexture().getImage(), normal.getImage(), RELIEF, HEAD);
   m.setBaseColorTexture(doc.createTexture('color').setImage(color).setMimeType('image/webp'))
     .setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(1)
     .setMetallicRoughnessTexture(doc.createTexture('gloss').setImage(gloss).setMimeType('image/webp'))

@@ -16,8 +16,8 @@ import numpy as np
 from PIL import Image
 
 RAW, OUT = sys.argv[1:3]
-SIZE = (2048, 2560)
-PAINTED = 1024 / 1280  # rows below hold horns, spikes and throat plates: many parts share them
+SIZE = (2048, 3072)
+PAINTED = 1024 / 1536  # rows below hold the sculpted head
 # size of a scale in model units, how much longer than wide it is, random placing
 BIG, SMALL = (0.68, 1.3, 0.7), (0.42, 1.25, 0.8)
 AO_REACH = 2.2
@@ -147,4 +147,4 @@ def bake(source, samples):
 ao = node('ShaderNodeAmbientOcclusion', samples=16)
 ao.inputs['Distance'].default_value = AO_REACH
 layers = [bake(scales(*BIG), 4), bake(scales(*SMALL), 4), bake(ao.outputs['AO'], 12)]
-Image.fromarray((np.clip(np.concatenate(layers), 0, 1) * 255).astype(np.uint8)).save(OUT, quality=86, method=6)
+Image.fromarray((np.clip(np.concatenate([x[:SIZE[0]] for x in layers]), 0, 1) * 255).astype(np.uint8)).save(OUT, quality=86, method=6)

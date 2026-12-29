@@ -17,7 +17,7 @@ export async function raw(image, channels) {
 export function pixel({ data, w, h, c }, x, y) {
   const px = Math.min(w - 1.001, Math.max(0, x)), py = Math.min(h - 1.001, Math.max(0, y));
   const i = ((py | 0) * w + (px | 0)) * c, u = px % 1, v = py % 1, down = w * c;
-  return [0, 1, 2].map(k => (data[i + k] * (1 - u) + data[i + c + k] * u) * (1 - v) + (data[i + down + k] * (1 - u) + data[i + down + c + k] * u) * v);
+  return [0, 1, 2].slice(0, c).map(k => (data[i + k] * (1 - u) + data[i + c + k] * u) * (1 - v) + (data[i + down + k] * (1 - u) + data[i + down + c + k] * u) * v);
 }
 
 /** Normal of a height field (0..1) at a pixel, `k` = how steep. */
